@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đầu tư</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'CDA';src:url(/_blob/95b0ac816f7eb1c29df469afc1ebdce5) format('woff2');font-weight:300 900}
+@font-face{font-family:'NW Mono';src:url(/_blob/ee43db9b92734d3dd941fdb2e9f77db5) format('woff2');font-weight:200 700}
+body{margin:0;background:#0B0B0B}
+.t{font-family:'CDA',Inter,system-ui,sans-serif;font-variation-settings:"SRFF" 2}
+.m{font-family:'NW Mono',ui-monospace,Menlo,monospace}
+.meta{font-size:12px;line-height:16px;color:#A3A3A3}
+.n{font-family:'NW Mono',ui-monospace,Menlo,monospace;font-size:15px}
+table{border-collapse:collapse;width:100%}td,th{padding:12px 0 12px 16px;border-bottom:1px solid #2A2A2A;text-align:right}td:first-child,th:first-child{text-align:left;padding-left:0}
+th{font-weight:420;font-size:12px;line-height:16px;color:#A3A3A3;font-family:'CDA',sans-serif}
+a{color:#A3A3A3}a:hover{color:#F2F2F2}
+</style>
+</helmet>
+<div class="t" style="min-height:900px;background:#0B0B0B;color:#F2F2F2;display:flex;flex-direction:column;font-size:16px;line-height:24px">
+  <header style="height:72px;box-sizing:border-box;padding:0 48px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;align-items:center;border-bottom:1px solid #2A2A2A">
+    <div style="grid-column:1 / 3;font-weight:700">WealthMetrics</div>
+    <nav style="grid-column:3 / 10;display:flex;gap:24px;align-self:stretch;align-items:stretch">
+      <a href="Main.dc.html" style="text-decoration:none;display:flex;align-items:center">Tổng quan</a>
+      <a href="Business.dc.html" style="text-decoration:none;display:flex;align-items:center">Kinh doanh</a>
+      <a href="Ledger.dc.html" style="text-decoration:none;display:flex;align-items:center">Sổ cái</a>
+      <a href="Accounts.dc.html" style="text-decoration:none;display:flex;align-items:center">Tài khoản</a>
+      <a href="Investments.dc.html" style="color:#F2F2F2;text-decoration:none;font-weight:700;display:flex;align-items:center;border-bottom:2px solid #F2F2F2">Đầu tư</a>
+      <a href="Budget.dc.html" style="text-decoration:none;display:flex;align-items:center">Ngân sách</a>
+    </nav>
+    <div style="grid-column:10 / 13;display:flex;justify-content:flex-end;align-items:center;gap:16px">
+      <a href="#" style="text-decoration:none">Nhập giá tay</a>
+      <button class="t" style="height:48px;padding:0 16px;background:#F2F2F2;color:#0B0B0B;border:0;border-radius:0;font-size:16px;font-weight:700">+ Mua / Bán</button>
+    </div>
+  </header>
+
+  <section style="flex:1;padding:24px 48px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;row-gap:48px;align-content:start">
+    <div style="grid-column:1 / 13;border-top:2px solid #F2F2F2;padding-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">Danh mục</span><span class="m meta">giá thị trường mới nhất · VND</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:24px;margin-top:12px">
+        <div><div class="meta">Giá trị thị trường · gồm 21.000.000 lãi TP dồn tích</div><div style="font-size:32px;line-height:40px;font-variation-settings:'SRFF' 5;font-feature-settings:'tnum'">5.232.000.000</div></div>
+        <div style="border-left:1px solid #2A2A2A;padding-left:24px;margin-left:-12px"><div class="meta">Giá vốn</div><div style="font-size:32px;line-height:40px;font-variation-settings:'SRFF' 5;font-feature-settings:'tnum'">4.549.600.000</div></div>
+        <div style="border-left:1px solid #2A2A2A;padding-left:24px;margin-left:-12px"><div class="meta">Lãi chưa thực hiện · không tính vào thu nhập</div><div style="display:flex;gap:8px;align-items:baseline"><span style="font-size:32px;line-height:40px;font-variation-settings:'SRFF' 5;font-feature-settings:'tnum'">+661.400.000</span><span class="m" style="font-size:12px;line-height:16px;border:1px solid #A3A3A3;color:#A3A3A3;padding:0 4px">+14,5 %</span></div></div>
+        <div style="border-left:1px solid #2A2A2A;padding-left:24px;margin-left:-12px"><div class="meta">Lãi đã thực hiện 2026 · đã vào thu nhập</div><div style="font-size:32px;line-height:40px;font-variation-settings:'SRFF' 5;font-feature-settings:'tnum'">+62.400.000</div></div>
+      </div>
+      <div style="display:flex;gap:2px;height:16px;margin-top:24px">
+        <div style="flex:1840;background:#F2F2F2"></div>
+        <div style="flex:1800;background:repeating-linear-gradient(135deg,#A3A3A3 0 2px,transparent 2px 6px)"></div>
+        <div style="flex:1071;background:#6B6B6B"></div>
+        <div style="flex:521;box-sizing:border-box;border:1px solid #6B6B6B"></div>
+      </div>
+      <div class="m meta" style="display:flex;margin-top:8px"><span style="flex:1840">Cổ phiếu VN 35,2 %</span><span style="flex:1800">Vàng 34,4 %</span><span style="flex:1071">Quỹ 20,5 %</span><span style="flex:521">Trái phiếu 10,0 %</span></div>
+    </div>
+
+    <div style="grid-column:1 / 9;border-top:2px solid #F2F2F2;padding-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">Vị thế</span><span class="m meta">giá vốn bình quân gia quyền</span></div>
+      <table style="margin-top:12px">
+        <tr><th>Mã</th><th style="text-align:left">Loại</th><th>Số lượng</th><th>Giá vốn TB</th><th>Giá</th><th>Giá trị</th><th>Lãi/lỗ chưa TH</th><th>%</th></tr>
+        <sc-for list="{{pos}}" as="p" hint-placeholder-count="4">
+          <tr><td><span>{{p.k}}</span> <span class="meta">{{p.acc}}</span></td><td class="meta" style="text-align:left">{{p.type}}</td><td class="n">{{p.q}}</td><td class="n" style="color:#A3A3A3">{{p.cost}}</td><td class="n">{{p.px}}</td><td class="n">{{p.val}}</td><td class="n" style="color:{{p.c}}">{{p.pl}}</td><td class="m" style="font-size:12px;color:{{p.c2}}">{{p.pct}}</td></tr>
+        </sc-for>
+        <tr style="font-weight:700"><td style="border-top:1px solid #F2F2F2">Tổng</td><td style="border-top:1px solid #F2F2F2"></td><td style="border-top:1px solid #F2F2F2"></td><td style="border-top:1px solid #F2F2F2"></td><td style="border-top:1px solid #F2F2F2"></td><td class="n" style="border-top:1px solid #F2F2F2;font-weight:700">5.211.000.000</td><td class="n" style="border-top:1px solid #F2F2F2;font-weight:700">+661.400.000</td><td class="m" style="border-top:1px solid #F2F2F2;font-size:12px;color:#A3A3A3">+14,5 %</td></tr>
+      </table>
+    </div>
+
+    <div style="grid-column:9 / 13;border-top:2px solid #F2F2F2;padding-top:8px;border-left:1px solid #2A2A2A;padding-left:24px;margin-left:-12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">Nguồn giá</span><span class="m meta">tự động hàng tuần</span></div>
+      <div style="margin-top:12px">
+        <div style="padding:12px 0;border-bottom:1px solid #2A2A2A"><div style="display:flex;justify-content:space-between"><span>Chứng khoán VN</span><span class="m" style="font-size:15px">28/11</span></div><div class="meta">Nguồn công khai, không chính thức · lần sau 05/12</div></div>
+        <div style="padding:12px 0;border-bottom:1px solid #2A2A2A"><div style="display:flex;justify-content:space-between"><span>Vàng SJC</span><span class="m" style="font-size:15px">24/11</span></div><div class="meta" style="color:#F2F2F2">Lần lấy 01/12 lỗi, đang giữ giá cũ 9 ngày</div><a href="#" style="font-size:12px;line-height:16px">Nhập giá tay</a></div>
+        <div style="padding:12px 0;border-bottom:1px solid #2A2A2A"><div style="display:flex;justify-content:space-between"><span>Tỷ giá USD/VND</span><span class="m" style="font-size:15px">03/12</span></div><div class="meta">Vietcombank · hằng ngày</div></div>
+      </div>
+      <div style="margin-top:24px">
+        <div style="font-weight:700;border-top:1px solid #2A2A2A;padding-top:8px">Bán gần nhất</div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0"><span>FPT · 2.000 cp · 14/10</span><span class="n">+62.400.000</span></div>
+        <div class="meta">Giá bán 135.700, giá vốn TB 104.500, sau phí và thuế bán 0,1 %.</div>
+      </div>
+    </div>
+    <div style="grid-column:1 / 13;border-top:2px solid #F2F2F2;padding-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">Trái phiếu</span><span class="m meta">lãi dồn tích là thu nhập, không phải lãi chưa thực hiện</span></div>
+      <table style="margin-top:12px">
+        <tr><th>Mã</th><th>Mệnh giá</th><th>Số lượng</th><th>Coupon</th><th>Trả lãi</th><th>Đáo hạn</th><th>Lãi dồn tích</th><th>Kỳ lãi tới</th></tr>
+        <tr><td>[Mã TP] <span class="meta">[Tổ chức phát hành]</span></td><td class="n">100.000.000</td><td class="n">5</td><td class="n">9,0 %</td><td class="m" style="font-size:12px;color:#A3A3A3">6 tháng/lần</td><td class="n">15/06/2028</td><td class="n">+21.000.000</td><td class="n">15/12/2026 · +22.500.000</td></tr>
+      </table>
+      <div class="meta" style="margin-top:8px">Kỳ lãi 15/12 đã có bản nháp trong Hộp duyệt, sẽ tự ghép khi tiền về tài khoản.</div>
+    </div>
+  </section>
+
+  <footer class="m meta" style="margin:0 48px;padding:4px 0 8px;border-top:1px solid #2A2A2A;display:flex;justify-content:space-between">
+    <span>06 Đầu tư</span><span>Giá đổi không tạo bút toán, chỉ đổi giá trị lúc xem · số liệu mẫu</span><span>Cập nhật 08:42 · 03/12/2026</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + Math.abs(n).toLocaleString('de-DE');
+    const g = (n) => n.toLocaleString('de-DE');
+    const raw = [
+      ['Vàng SJC', 'lượng', 'Vàng', 12, 118500000, 150000000],
+      ['FPT', 'TCBS', 'Cổ phiếu', 6000, 104500, 128000],
+      ['VCB', 'TCBS', 'Cổ phiếu', 6000, 88000, 96000],
+      ['MWG', 'TCBS', 'Cổ phiếu', 8000, 66200, 62000],
+      ['E1VFVN30', 'TCBS', 'ETF index', 20000, 24500, 28200],
+      ['VESAF', 'quỹ mở', 'Quỹ mở · NAV 28/11', 15000, 30200, 33800],
+      ['[Mã TP]', 'kỳ hạn 3 năm', 'Trái phiếu · giá vốn', 5, 100000000, 100000000]
+    ];
+    const pos = raw.map(([k, acc, type, q, cost, px]) => {
+      const val = q * px, pl = q * (px - cost), pct = pl / (q * cost) * 100;
+      return { k, acc, type, q: g(q), cost: g(cost), px: g(px), val: g(val), pl: f(pl),
+        pct: (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1).replace('.', ',') + ' %',
+        c: pl < 0 ? '#FF453A' : '#F2F2F2', c2: pl < 0 ? '#FF453A' : '#A3A3A3' };
+    });
+    return { pos };
+  }
+}
+</script>
+</body>
+</html>

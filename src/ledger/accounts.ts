@@ -1,0 +1,112 @@
+import type { Tx } from '@/src/db/client';
+import { LedgerError, translateDbError } from './errors';
+import type { Account, AccountSubtype, Book, BookCode } from './types';
+
+interface AccountRow {
+  id: number;
+  bookId: number;
+  parentId: number | null;
+  name: string;
+  type: Account['type'];
+  subtype: AccountSubtype;
+  currency: string | null;
+  institution: string | null;
+  isPlaceholder: boolean;
+  hidden: boolean;
+  sortOrder: number;
+}
+
+export async function listBooks(sql: Tx): Promise<Book[]> {
+  return sql<Book[]>`
+    select id, code, name, base_currency as "baseCurrency" from wm_books order by id`;
+}
+
+export async function getBook(sql: Tx, code: BookCode): Promise<Book> {
+  const [book] = await sql<Book[]>`
+    select id, code, name, base_currency as "baseCurrency" from wm_books where code = ${code}`;
+  if (!book) throw new LedgerError('not_found', `book ${code} not found`);
+  return book;
+}
+
+/** All accounts with their full path, in tree order (parents before children, by sort order). */
+export async function listAccounts(sql: Tx, opts: { bookId?: number } = {}): Promise<Account[]> {
+  const rows = await sql<AccountRow[]>`
+    select id, book_id as "bookId", parent_id as "parentId", name, type, subtype, currency, institution,
+           is_placeholder as "isPlaceholder", hidden, sort_order as "sortOrder"
+    from wm_accounts
+    ${opts.bookId === undefined ? sql`` : sql`where book_id = ${opts.bookId}`}
+    order by book_id, sort_order, id`;
+  return withPaths(rows);
+}
+
+function withPaths(rows: AccountRow[]): Account[] {
+  const byParent = new Map<number | null, AccountRow[]>();
+  for (const r of rows) {
+    const list = byParent.get(r.parentId) ?? [];
+    list.push(r);
+    byParent.set(r.parentId, list);
+  }
+  const out: Account[] = [];
+  const walk = (parentId: number | null, prefix: string) => {
+    for (const r of byParent.get(parentId) ?? []) {
+      const path = prefix ? `${prefix}:${r.name}` : r.name;
+      out.push({ ...r, path });
+      walk(r.id, path);
+    }
+  };
+  // Roots per book come out grouped because rows are ordered by book_id first.
+  walk(null, '');
+  return out;
+}
+
+/** Find an account by book and path, e.g. ('personal', 'Tài sản:Tiền:Techcombank'). */
+export async function accountByPath(sql: Tx, book: BookCode, path: string): Promise<Account> {
+  const b = await getBook(sql, book);
+  const acc = (await listAccounts(sql, { bookId: b.id })).find((a) => a.path === path);
+  if (!acc) throw new LedgerError('not_found', `account ${book}:${path} not found`);
+  return acc;
+}
+
+export interface NewAccount {
+  parentId: number;
+  name: string;
+  subtype?: AccountSubtype;
+  currency?: string | null;
+  institution?: string | null;
+  openedOn?: string | null;
+}
+
+/** Add a leaf account under a placeholder parent; book and type come from the parent. */
+export async function createAccount(sql: Tx, input: NewAccount): Promise<Account> {
+  const name = input.name.trim();
+  if (!name) throw new LedgerError('invalid_input', 'tên tài khoản trống');
+  if (name.includes(':')) throw new LedgerError('invalid_input', 'tên tài khoản không được chứa ":"');
+  const [parent] = await sql<AccountRow[]>`
+    select id, book_id as "bookId", type, subtype, is_placeholder as "isPlaceholder"
+    from wm_accounts where id = ${input.parentId}`;
+  if (!parent) throw new LedgerError('not_found', `parent account ${input.parentId} not found`);
+  try {
+    const [row] = await sql<{ id: number }[]>`
+      insert into wm_accounts (book_id, parent_id, name, type, subtype, currency, institution, opened_on, sort_order)
+      values (${parent.bookId}, ${parent.id}, ${name}, ${parent.type}, ${input.subtype ?? parent.subtype},
+              ${input.currency ?? null}, ${input.institution ?? null}, ${input.openedOn ?? null},
+              (select coalesce(max(sort_order) + 1, 0) from wm_accounts where parent_id = ${parent.id}))
+      returning id`;
+    if (!row) throw new Error('insert returned nothing');
+    const acc = (await listAccounts(sql, { bookId: parent.bookId })).find((a) => a.id === row.id);
+    if (!acc) throw new Error('account vanished after insert');
+    return acc;
+  } catch (e) {
+    if (typeof e === 'object' && e && 'code' in e && (e as { code: string }).code === '23505') {
+      throw new LedgerError('invalid_input', `đã có tài khoản "${name}" ở đây`, { cause: e });
+    }
+    return translateDbError(e);
+  }
+}
+
+/** Number of postings (any status) per account that has at least one. */
+export async function postingCounts(sql: Tx): Promise<Map<number, number>> {
+  const rows = await sql<{ accountId: number; n: number }[]>`
+    select account_id as "accountId", count(*)::int as n from wm_postings group by account_id`;
+  return new Map(rows.map((r) => [r.accountId, r.n]));
+}

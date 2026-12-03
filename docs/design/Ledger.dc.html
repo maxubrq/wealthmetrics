@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sổ cái · Hộp duyệt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'CDA';src:url(/_blob/95b0ac816f7eb1c29df469afc1ebdce5) format('woff2');font-weight:300 900}
+@font-face{font-family:'NW Mono';src:url(/_blob/ee43db9b92734d3dd941fdb2e9f77db5) format('woff2');font-weight:200 700}
+body{margin:0;background:#0B0B0B}
+.t{font-family:'CDA',Inter,system-ui,sans-serif;font-variation-settings:"SRFF" 2}
+.m{font-family:'NW Mono',ui-monospace,Menlo,monospace}
+.meta{font-size:12px;line-height:16px;color:#A3A3A3}
+.n{font-family:'NW Mono',ui-monospace,Menlo,monospace;font-size:15px}
+table{border-collapse:collapse;width:100%}td,th{padding:12px 0;border-bottom:1px solid #2A2A2A;text-align:right}td:first-child,th:first-child{text-align:left}
+th{font-weight:420;font-size:12px;line-height:16px;color:#A3A3A3;font-family:'CDA',sans-serif}
+a{color:#A3A3A3}a:hover{color:#F2F2F2}
+</style>
+</helmet>
+<div class="t" style="min-height:900px;background:#0B0B0B;color:#F2F2F2;display:flex;flex-direction:column;font-size:16px;line-height:24px">
+  <header style="height:72px;box-sizing:border-box;padding:0 48px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;align-items:center;border-bottom:1px solid #2A2A2A">
+    <div style="grid-column:1 / 3;font-weight:700">WealthMetrics</div>
+    <nav style="grid-column:3 / 10;display:flex;gap:24px;align-self:stretch;align-items:stretch">
+      <a href="Main.dc.html" style="text-decoration:none;display:flex;align-items:center">Tổng quan</a>
+      <a href="Business.dc.html" style="text-decoration:none;display:flex;align-items:center">Kinh doanh</a>
+      <a href="Ledger.dc.html" style="color:#F2F2F2;text-decoration:none;font-weight:700;display:flex;align-items:center;border-bottom:2px solid #F2F2F2">Sổ cái</a>
+      <a href="Accounts.dc.html" style="text-decoration:none;display:flex;align-items:center">Tài khoản</a>
+      <a href="Investments.dc.html" style="text-decoration:none;display:flex;align-items:center">Đầu tư</a>
+      <a href="Budget.dc.html" style="text-decoration:none;display:flex;align-items:center">Ngân sách</a>
+    </nav>
+    <div style="grid-column:10 / 13;display:flex;justify-content:flex-end;align-items:center;gap:16px">
+      <a href="#" style="text-decoration:none">Import sao kê</a>
+      <button class="t" style="height:48px;padding:0 16px;background:#F2F2F2;color:#0B0B0B;border:0;border-radius:0;font-size:16px;font-weight:700">+ Bút toán</button>
+    </div>
+  </header>
+
+  <section style="flex:1;padding:24px 48px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;row-gap:48px;align-content:start">
+    <div style="grid-column:1 / 5;border-top:2px solid #F2F2F2;padding-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">Hộp duyệt</span><span class="m meta">7 chờ · 31 tự duyệt tuần này</span></div>
+      <div style="margin-top:12px">
+        <sc-for list="{{queue}}" as="q" hint-placeholder-count="7">
+          <button class="t" onClick="{{q.pick}}" style="all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:1fr auto;column-gap:16px;padding:12px 8px;border-bottom:1px solid #2A2A2A;background:{{q.bg}};color:{{q.fg}}">
+            <span style="font-size:16px;line-height:24px">{{q.payee}}</span>
+            <span class="m" style="font-size:15px;line-height:24px;text-align:right;color:{{q.ac}}">{{q.amt}}</span>
+            <span style="font-size:12px;line-height:16px;color:{{q.mc}}">{{q.src}}</span>
+            <span style="font-size:12px;line-height:16px;color:{{q.mc}};text-align:right">{{q.sug}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="grid-column:5 / 13;border-top:2px solid #F2F2F2;padding-top:8px;border-left:1px solid #2A2A2A;padding-left:24px;margin-left:-12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">{{sel.title}}</span><span class="m meta">{{sel.date}} · nguồn {{sel.src}}</span></div>
+      <div class="meta" style="margin-top:4px">{{sel.why}}</div>
+      <table style="margin-top:12px">
+        <tr><th>Tài khoản</th><th>Số tiền</th><th>Loại tiền</th></tr>
+        <sc-for list="{{sel.postings}}" as="p" hint-placeholder-count="3">
+          <tr><td>{{p.acc}}</td><td class="n" style="color:{{p.c}}">{{p.amt}}</td><td class="n" style="color:#A3A3A3">{{p.cur}}</td></tr>
+        </sc-for>
+        <tr style="font-weight:700"><td style="border-top:1px solid #F2F2F2">Cân bằng</td><td class="n" style="border-top:1px solid #F2F2F2;font-weight:700">0</td><td class="n" style="border-top:1px solid #F2F2F2;color:#A3A3A3">{{sel.cur}}</td></tr>
+      </table>
+      <div style="display:flex;gap:16px;align-items:center;margin-top:24px;flex-wrap:wrap">
+        <button class="t" style="height:48px;padding:0 24px;background:#F2F2F2;color:#0B0B0B;border:0;border-radius:0;font-size:16px;font-weight:700">Duyệt</button>
+        <button class="t" style="height:48px;padding:0 24px;background:transparent;color:#F2F2F2;border:1px solid #6B6B6B;border-radius:0;font-size:16px">Sửa</button>
+        <button class="t" style="height:48px;padding:0 24px;background:transparent;color:#A3A3A3;border:0;font-size:16px">Bỏ qua</button>
+        <label style="display:flex;gap:8px;align-items:center;margin-left:auto"><input type="checkbox" checked style="accent-color:#F2F2F2;width:16px;height:16px"><span>Lần sau tự duyệt khi giống thế này</span></label>
+      </div>
+      <div style="margin-top:24px;border-top:1px solid #2A2A2A;padding-top:12px">
+        <div class="meta">Dữ liệu gốc trong hộp thư</div>
+        <div class="m" style="font-size:12px;line-height:16px;color:#A3A3A3;margin-top:4px;white-space:pre-wrap">{{sel.raw}}</div>
+      </div>
+    </div>
+
+    <div style="grid-column:1 / 13;border-top:2px solid #F2F2F2;padding-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700">Sổ cái</span><span class="m meta">Tất cả sổ · 12/2026 · 41 bút toán</span></div>
+      <table style="margin-top:12px">
+        <tr><th>Ngày</th><th style="text-align:left">Diễn giải</th><th style="text-align:left">Từ → Đến</th><th>Số tiền</th><th>Nguồn</th></tr>
+        <sc-for list="{{ledger}}" as="e" hint-placeholder-count="6">
+          <tr><td class="n" style="color:#A3A3A3;width:120px">{{e.d}}</td><td style="text-align:left">{{e.desc}}</td><td style="text-align:left;color:#A3A3A3">{{e.flow}}</td><td class="n" style="color:{{e.c}}">{{e.amt}}</td><td class="m" style="font-size:12px;color:#A3A3A3;width:120px">{{e.src}}</td></tr>
+        </sc-for>
+      </table>
+    </div>
+  </section>
+
+  <footer class="m meta" style="margin:0 48px;padding:4px 0 8px;border-top:1px solid #2A2A2A;display:flex;justify-content:space-between">
+    <span>03 Sổ cái</span><span>Bút toán đã duyệt không sửa được, chỉ đảo · số liệu mẫu</span><span>Cập nhật 08:42 · 03/12/2026</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { picked: 0 }; }
+  renderVals() {
+    const out = '#FF453A', ink = '#F2F2F2';
+    const items = [
+      { payee: 'Payoneer → VIB USD', amt: '8.380,00 $', ac: ink, src: 'Payoneer CSV · 02/12', sug: 'Chuyển nội bộ + phí',
+        title: 'Rút tiền Payoneer về VIB USD', date: '02/12/2026', why: 'Ghép tự động: khớp số tiền và ngày với giao dịch VIB USD ngày 03/12.', cur: 'USD',
+        postings: [['Kinh doanh:Tài sản:Payoneer', '−8.380,00', 'USD', out], ['Cá nhân:Tài sản:VIB USD', '+8.296,20', 'USD', ink], ['Kinh doanh:Chi phí:Phí Payoneer', '+83,80', 'USD', ink]],
+        raw: '2026-12-02, Withdrawal to bank ****4417, -8380.00 USD, fee 83.80, ref PYN-91XA2' },
+      { payee: 'GRAB* A-7Q2', amt: '−186.000 ₫', ac: out, src: 'Techcombank · 03/12', sug: 'Đi lại' },
+      { payee: 'Highlands Coffee', amt: '−69.000 ₫', ac: out, src: 'MoMo · 03/12', sug: 'Ăn uống' },
+      { payee: 'APPLE.COM/BILL', amt: '−279.000 ₫', ac: out, src: 'Thẻ VIB · 02/12', sug: 'Subscription' },
+      { payee: 'Lãi tiền gửi kỳ hạn 6T', amt: '+4.812.500 ₫', ac: ink, src: 'Techcombank · 02/12', sug: 'Lãi tiền gửi' },
+      { payee: 'CK đến · NGUYEN VAN A', amt: '+15.000.000 ₫', ac: ink, src: 'LeoBank · 01/12', sug: 'Chưa rõ, cần chọn' },
+      { payee: 'Thanh toán thẻ VIB', amt: '−12.450.000 ₫', ac: out, src: 'Techcombank · 01/12', sug: 'Trả nợ thẻ' }
+    ];
+    const generic = (it) => ({ title: it.payee, date: it.src.split(' · ')[1] + '/2026', why: 'Gợi ý từ quy tắc gán theo tên người nhận.', cur: 'VND',
+      postings: [[it.src.split(' · ')[0], it.amt.replace(' ₫', ''), 'VND', it.ac], [it.sug === 'Trả nợ thẻ' ? 'Nợ:Thẻ VIB' : it.sug.startsWith('Chưa rõ') ? '[Chọn tài khoản]' : (it.amt.startsWith('+') ? 'Thu nhập:' : 'Chi phí:') + it.sug, it.amt.startsWith('−') ? it.amt.replace('−', '+').replace(' ₫', '') : '−' + it.amt.slice(1).replace(' ₫', ''), 'VND', it.amt.startsWith('−') ? ink : out]],
+      raw: it.src + ', ' + it.payee + ', ' + it.amt });
+    const picked = this.state.picked;
+    const queue = items.map((it, i) => ({ ...it, pick: () => this.setState({ picked: i }),
+      bg: i === picked ? '#F2F2F2' : 'transparent', fg: i === picked ? '#0B0B0B' : ink,
+      ac: i === picked ? '#0B0B0B' : it.ac, mc: i === picked ? '#5C5C5C' : '#A3A3A3' }));
+    const s = items[picked];
+    const base = s.postings ? s : { ...s, ...generic(s) };
+    const sel = { ...base, src: s.src.split(' · ')[0], postings: base.postings.map(([acc, amt, cur, c]) => ({ acc, amt, cur, c })) };
+    const ledger = [
+      { d: '03/12', desc: 'Paddle payout #4471', flow: 'Paddle balance → Payoneer', amt: '+8.380,00 $', c: ink, src: 'Paddle' },
+      { d: '02/12', desc: 'Siêu thị Annam', flow: 'Thẻ VIB → Ăn uống', amt: '−1.284.000', c: out, src: 'tự duyệt' },
+      { d: '02/12', desc: 'Doanh thu App Store 01/12', flow: 'Doanh thu → Phải thu Apple', amt: '+1.042,18 $', c: ink, src: 'App Store' },
+      { d: '01/12', desc: 'Tiền nhà tháng 12', flow: 'Techcombank → Nhà ở', amt: '−18.000.000', c: out, src: 'định kỳ' },
+      { d: '01/12', desc: 'Trích thuế VN trên tiền về', flow: 'Thuế VN → Thuế phải nộp', amt: '−587,40 $', c: out, src: 'hệ thống' },
+      { d: '30/11', desc: 'Đảo bút toán #2291 (ghi nhầm tài khoản)', flow: 'MoMo ↔ Ăn uống', amt: '+120.000', c: ink, src: 'nhập tay' }
+    ];
+    return { queue, sel, ledger };
+  }
+}
+</script>
+</body>
+</html>
