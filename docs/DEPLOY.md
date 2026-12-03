@@ -16,12 +16,14 @@ Qua pooler của Supabase, username có dạng `<role>.<project-ref>`, ví dụ 
 - **Session pooler, cổng 5432:** cho migrate và `pg_dump`. Hỗ trợ IPv4; kết nối trực tiếp chỉ có IPv6 nếu không mua add-on.
 
 ```
-DATABASE_URL=postgres://wm_app.<ref>:<pass>@aws-0-<region>.pooler.supabase.com:6543/postgres
-MIGRATION_DATABASE_URL=postgres://wm_owner.<ref>:<pass>@aws-0-<region>.pooler.supabase.com:5432/postgres
-BACKUP_DATABASE_URL=postgres://wm_backup.<ref>:<pass>@aws-0-<region>.pooler.supabase.com:5432/postgres
+DATABASE_URL=postgres://wm_app.<ref>:<pass>@aws-<n>-<region>.pooler.supabase.com:6543/postgres
+MIGRATION_DATABASE_URL=postgres://wm_owner.<ref>:<pass>@aws-<n>-<region>.pooler.supabase.com:5432/postgres
+BACKUP_DATABASE_URL=postgres://wm_backup.<ref>:<pass>@aws-<n>-<region>.pooler.supabase.com:5432/postgres
 ```
 
-Lấy `<ref>` và `<region>` trong Supabase: **Connect** (nút trên cùng) → Connection string. Ở đó thay `postgres.<ref>` bằng tên role tương ứng.
+Lấy `<ref>`, `<n>` và `<region>` trong Supabase: **Connect** (nút trên cùng) → Connection string. Chép đúng host: số cụm `aws-<n>` khác nhau giữa các project, đừng tự đoán `aws-0`. Ở đó thay `postgres.<ref>` bằng tên role tương ứng.
+
+Mật khẩu role chỉ gồm chữ và số (lệnh ở bước 1 sinh đúng như vậy). Ký tự như `@ # % / ?` làm hỏng URL nếu không mã hoá. Đừng nhầm với mật khẩu `postgres` của project.
 
 App từ chối khởi động nếu `DATABASE_URL` đăng nhập bằng `wm_owner`, `postgres`, `supabase_admin` hoặc `service_role`.
 
@@ -65,6 +67,8 @@ Supabase → **Project Settings → Data API** (bản mới: **Integrations → 
 
 Lý do: `service_role` (có trong khoá API) vượt được RLS. Migration `0003` đã thu quyền của `anon` và `authenticated` trên bảng `wm_`, nhưng tắt hẳn Data API thì không còn đường REST hay GraphQL nào vào DB.
 
+WealthMetrics cần một project Supabase riêng: không dùng chung với app khác, vì tắt Data API sẽ làm hỏng app đó, và migration, `pg_dump` giả định schema `public` chỉ có đối tượng của WealthMetrics.
+
 Nên làm thêm: **Database → Network Restrictions**, chỉ cho IP bạn dùng. Nhưng Vercel và GitHub Actions không có IP cố định, nên chỉ bật khi đã có cách cho phép hai bên đó.
 
 ## 4. Migrate và seed bằng `wm_owner` [tay, trên máy bạn]
@@ -96,7 +100,7 @@ Sau khi xong, có thể xoá `MIGRATION_DATABASE_URL` khỏi `.env.local` và ch
    | `CRON_SECRET` | chuỗi ngẫu nhiên (bước 1), dùng từ giai đoạn 2b |
 
    **Không bao giờ** thêm `MIGRATION_DATABASE_URL` hay `BACKUP_DATABASE_URL` lên Vercel.
-3. **Settings → Functions → Function Region:** chọn cùng vùng với Supabase (ví dụ Singapore `sin1` nếu DB ở `ap-southeast-1`).
+3. **Settings → Functions → Function Region:** chọn cùng vùng với Supabase (ví dụ Seoul `icn1` nếu DB ở `ap-northeast-2`, Singapore `sin1` nếu ở `ap-southeast-1`).
 4. Deploy, rồi kiểm tra:
    - không có mật khẩu → `401`; sai mật khẩu → `401`; đúng → trang Tổng quan;
    - nhập một bút toán thử, đảo nó, xem số dư về như cũ.
