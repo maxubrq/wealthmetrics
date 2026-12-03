@@ -20,9 +20,14 @@ Sổ cái tài chính cá nhân chuẩn kế toán kép cho một người dùng
 4. Logic ghi sổ chỉ nằm trong `src/ledger/`. UI, route, adapter, cron gọi module này, không tự ghi vào `wm_postings`.
 5. postgres.js qua Supabase transaction pooler (cổng 6543): `prepare: false`.
 6. Basic Auth trong proxy của Next 16, so sánh thời gian hằng, user/pass từ `AUTH_USERNAME` / `AUTH_PASSWORD`. Webhook nằm ngoài Basic Auth nhưng bắt buộc xác thực chữ ký; cron dùng `CRON_SECRET`.
-7. Bật RLS chặn hết trên mọi bảng `wm_` (app nối thẳng Postgres; không để anon key đọc được qua Data API).
+7. Hai role Postgres, không dùng chung:
+   - `wm_owner` sở hữu bảng, trigger, hàm; chỉ dùng để chạy migration. Chuỗi kết nối của role này không bao giờ lên Vercel.
+   - `wm_app` là role runtime của app: chỉ quyền DML tối thiểu (postings và audit chỉ `SELECT, INSERT`; không `DELETE`, `TRUNCATE`, `ALTER`, không sở hữu đối tượng nào).
+   - Mọi bảng `wm_` bật `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy chỉ mở cho `wm_app`. Tắt Data API của Supabase (`service_role` vượt được RLS).
+   - Bảng mới nào cũng phải có RLS, policy và grant cho `wm_app` ngay trong migration tạo ra nó.
 8. Test chạy trên Postgres thật (local hoặc nhánh Supabase), không mock database.
 9. Khoá API và bí mật chỉ nằm trong biến môi trường, không trong database, không commit.
+10. Sao kê, báo cáo thật và mọi file dữ liệu cá nhân chỉ nằm trong `samples/` (đã gitignore). Test dùng dữ liệu tổng hợp hoặc đã ẩn danh, không dùng file thật.
 
 ## Font
 

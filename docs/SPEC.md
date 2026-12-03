@@ -236,20 +236,24 @@ Stack: Next.js 16, Drizzle, postgres.js (Supabase transaction pooler), Vercel, B
 4. **Test bất biến trên Postgres thật**, không mock DB.
 5. **Cron Vercel:** tỷ giá hằng ngày, tích hợp hằng ngày, giá tài sản hằng tuần, nháp định kỳ hằng ngày.
 
-Bảo mật: Basic Auth trong proxy của Next 16, so sánh thời gian hằng, chặn tạm IP khi sai nhiều; cron dùng `CRON_SECRET`; webhook ngoài Basic Auth nhưng bắt buộc xác thực chữ ký; tắt Data API của Supabase hoặc bật RLS chặn hết trên bảng `wm_`; khoá API trong biến môi trường; backup `pg_dump` + CSV hằng tuần. postgres.js qua pooler cần `prepare: false`.
+Bảo mật: Basic Auth trong proxy của Next 16, so sánh thời gian hằng, chặn tạm IP khi sai nhiều; cron dùng `CRON_SECRET`; webhook ngoài Basic Auth nhưng bắt buộc xác thực chữ ký; tắt Data API của Supabase và bật `FORCE ROW LEVEL SECURITY` trên mọi bảng `wm_`; hai role Postgres: `wm_owner` (sở hữu bảng, chỉ chạy migration, không lên Vercel) và `wm_app` (runtime, DML tối thiểu, không thể tắt trigger hay xoá audit); khoá API trong biến môi trường; backup `pg_dump` + CSV hằng tuần. postgres.js qua pooler cần `prepare: false`.
 
 ## Lộ trình
 
 1. **Lõi sổ cái.** TypeScript, schema + trigger, cây tài khoản, nhập bút toán tay, bút toán đảo, số dư đầu kỳ, đối soát, ô Tài sản ròng, Basic Auth. Bảng `prices` có từ giai đoạn này nhưng chỉ chứa tỷ giá USD/VND nhập tay (để quy đổi ô Tài sản ròng); cron tỷ giá thuộc giai đoạn 3.
     - Xong khi: số dư mọi tài khoản thật khớp sao kê cùng ngày; test bất biến xanh.
-2. **Dòng tiền và thực nhận.** Import sao kê (Techcombank, VIB, LeoBank, MoMo, Payoneer), hộp duyệt, quy tắc tự gán, ngân sách, adapter Paddle, App Store Connect, Google Play, `tax_rules`, màn Kinh doanh, ô Thực nhận.
+1b. **Gia cố trước khi có dữ liệu thật.** Tách role `wm_owner` / `wm_app`, `FORCE ROW LEVEL SECURITY`, policy cho `wm_app`; job sao lưu `pg_dump` hằng tuần; deploy lên Supabase + Vercel.
+    - Xong khi: test kết nối bằng `wm_app` chứng minh không tắt được trigger, không sửa/xoá được bút toán đã ghi hay audit; một bản sao lưu đã được khôi phục thử thành công vào DB trống.
+2a. **Dòng tiền cá nhân.** `raw_events`, import sao kê (Techcombank, VIB, LeoBank, MoMo, Payoneer), Hộp duyệt, `match_rules`, ghép giao dịch, ngân sách, khoản định kỳ.
+    - Xong khi: một tháng sao kê thật của mọi tài khoản đi qua Hộp duyệt, số dư cuối tháng khớp sao kê từng tài khoản; import lại cùng file không tạo bản ghi mới.
+2b. **Thực nhận.** Adapter Paddle, App Store Connect, Google Play, `tax_rules`, màn Kinh doanh, ô Thực nhận, route cron có `CRON_SECRET`.
     - Xong khi: một tháng trọn vẹn có thực nhận khớp báo cáo thanh toán của cả ba nền tảng và sao kê, lệch dưới 1 USD.
-3. **Đầu tư, cho vay, dự báo, mục tiêu.** Lô và giá vốn, quỹ, trái phiếu, `loans`, adapter giá, tỷ giá tự động, khoản định kỳ, dự báo 31/12, `goals`, PWA.
+3. **Đầu tư, cho vay, dự báo, mục tiêu.** Lô và giá vốn, quỹ, trái phiếu, `loans`, adapter giá, tỷ giá tự động, dự báo 31/12, `goals`, PWA.
     - Xong khi: thay đổi tài sản ròng giữa hai tháng tách đủ ba phần (để dành, giá, tỷ giá) và cộng lại đúng tổng.
 4. **Thuế và tự động hoá ngân hàng.** Báo cáo khai/quyết toán thuế, xuất PDF/CSV hai đồng tiền, adapter biến động số dư.
     - Xong khi: nhập tay dưới 2 phút/ngày và bộ số liệu khai thuế xuất ra không cần chỉnh tay.
 
-Cần xác nhận trước giai đoạn 2:
+Cần xác nhận trước giai đoạn 2a/2b:
 
 - [ ] Mức thuế và ngưỡng hiện hành cho cá nhân kinh doanh bán phần mềm/app ra nước ngoài, kỳ khai
 - [ ] Apple, Google, Paddle trả tiền về đâu (Payoneer?), USD hay VND
