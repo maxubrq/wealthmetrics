@@ -22,7 +22,7 @@ Mọi con số trên dashboard đều là truy vấn trên một bảng bút to�
 
 1. **Mọi thứ là tài khoản**, thuộc một trong năm loại: Tài sản, Nợ, Vốn chủ, Thu nhập, Chi phí.
 2. **Mỗi giao dịch là một bút toán gồm ≥ 2 dòng (posting)**, tổng các dòng cùng một loại tiền bằng 0. Database tự chặn bút toán lệch, không dựa vào code ứng dụng. Một bút toán được chạm tài khoản của cả hai sổ (ví dụ rút tiền từ Kinh doanh về Cá nhân), nhưng phần thuộc mỗi sổ phải tự cân: tổng = 0 theo từng (sổ, loại tiền).
-3. **Bút toán đã chốt là bất biến.** Sửa sai bằng bút toán đảo (reversal) rồi ghi lại. Bản nháp (`draft`) sửa thoải mái; chỉ khi `posted` mới khoá. Từ giai đoạn 1b role runtime không có `DELETE`, nên cách sửa và bỏ bản nháp được thiết kế lại cùng Hộp duyệt ở giai đoạn 2a.
+3. **Bút toán đã chốt là bất biến.** Sửa sai bằng bút toán đảo (reversal) rồi ghi lại. Từ giai đoạn 2a, việc chưa duyệt không nằm trong sổ cái: Hộp duyệt giữ **đề xuất** trong `proposals` (các dòng định khoản dạng jsonb, trạng thái chờ / đã duyệt / bỏ qua). Sửa là đổi đề xuất, bỏ qua là đổi trạng thái; chỉ khi duyệt mới ghi một bút toán `posted` qua `src/ledger`. Role runtime vì vậy không cần `UPDATE` hay `DELETE` trên postings.
 4. **Hai mốc thời gian:** ngày nghiệp vụ (`occurred_on`, cho báo cáo) và thời điểm ghi sổ (`recorded_at`, cho kiểm toán).
 5. **Tiền là số thập phân chính xác** (`numeric(28,8)`), mỗi dòng mang mã tiền tệ của chính nó. Không float, không quy đổi khi lưu.
 6. **Đối soát:** mỗi tài khoản thật (ngân hàng, ví, thẻ) có các mốc "số dư theo sao kê". Lệch giữa sổ và sao kê hiện cảnh báo đỏ cho đến khi xử lý.
@@ -39,7 +39,7 @@ Ví dụ, rút 5 triệu tiền mặt từ Techcombank:
 
 ## Cây tài khoản mẫu
 
-Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán, tài khoản cha chỉ để cộng dồn. Được thêm, đổi tên, ẩn; không xoá tài khoản đã có bút toán.
+Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán, tài khoản cha chỉ để cộng dồn. Được thêm, đổi tên, sửa ngân hàng (`institution`, dùng để gán sao kê vào đúng tài khoản), ẩn và hiện lại. Đổi loại tiền chỉ khi tài khoản chưa có bút toán. Không ẩn tài khoản còn số dư khác 0. Không xoá tài khoản.
 
 **Sổ Kinh doanh** (doanh thu app, chủ yếu USD)
 
@@ -99,12 +99,13 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | `lots` | Lô mua đầu tư | account_id, commodity, acquired_on, quantity, unit_cost, remaining |
 | `loans` | Điều khoản cho vay | account_id, counterparty, principal, rate, schedule, due_on, collateral, note, attachments |
 | `balance_assertions` | Số dư theo sao kê | account_id, on_date, amount, commodity |
-| `categories`, `budgets` | Ngân sách | category, month, limit, currency |
+| `budgets` | Ngân sách | account_id (một trong 10 tài khoản Chi phí của sổ Cá nhân), month, limit, currency. Hạng mục chính là tài khoản chi phí, không có bảng `categories` riêng |
 | `recurring_rules` | Khoản định kỳ | template postings, rrule, next_on, auto_post |
 | `goals` | Mục tiêu | metric (net_take_home, net_worth, savings_rate…), target, currency, period |
 | `tax_rules` | Thuế suất có hiệu lực theo ngày | jurisdiction, activity, rate_vat, rate_pit, threshold, effective_from, effective_to |
-| `raw_events` | Hộp thư tích hợp (chỉ ghi thêm) | source, external_id, payload jsonb, received_at, status |
-| `match_rules` | Quy tắc tự gán | pattern, account_id, category_id, priority |
+| `raw_events` | Hộp thư tích hợp (chỉ ghi thêm) | source, external_id, account_id, occurred_on, amount, commodity, description, payload jsonb, received_at |
+| `proposals` | Đề xuất trong Hộp duyệt | raw_event_id(s), recurring_rule_id, postings jsonb, status (pending/approved/skipped), match_rule_id, transaction_id khi đã duyệt |
+| `match_rules` | Quy tắc tự gán | pattern, phạm vi (nguồn/tài khoản), account_id đối ứng, priority, auto_approve |
 | `audit_log` | Ai đổi gì, lúc nào | table, row_id, action, before, after, at |
 
 Ràng buộc nằm trong Postgres, không trong code:
@@ -204,11 +205,15 @@ adapter → hộp thư `raw_events` (chỉ ghi thêm) → chuẩn hoá + `match_
 
 Ghép giao dịch: tiền về khớp kỳ thanh toán (cùng số tiền, ngày gần nhau) được ghép thành một bút toán tất toán Phải thu, không tạo thu nhập thứ hai.
 
+`external_id` của dòng sao kê: mã tham chiếu của ngân hàng; nguồn không có mã thì `sha256(tài khoản | ngày | số tiền | mô tả | số dư sau giao dịch)` kèm thứ tự trong các dòng trùng y hệt cùng ngày. Import lại cùng file không tạo bản ghi mới.
+
+Chuyển nội bộ: hai dòng ở hai tài khoản của mình, cùng loại tiền, ngược dấu, số tiền bằng nhau (hoặc lệch đúng bằng phí ghi trên dòng gốc), ngày cách nhau tối đa 3 ngày, được ghép thành MỘT bút toán chuyển, không phụ thuộc thứ tự import. Chuyển giữa hai sổ ghi đủ để mỗi sổ tự cân, ví dụ rút Payoneer về VIB USD: sổ Kinh doanh Payoneer − / Vốn chủ:Rút về Cá nhân + / Phí chuyển tiền:Payoneer +; sổ Cá nhân VIB USD + / Thu nhập:Rút từ Kinh doanh −.
+
 ## Ngân sách, định kỳ, dự báo, mục tiêu
 
 **Ngân sách** 10 hạng mục: Nhà ở và tiện ích · Ăn uống · Đi lại · Sức khoẻ và bảo hiểm · Gia đình và giáo dục · Mua sắm cá nhân · Giải trí và du lịch · Subscription và dịch vụ số · Quà tặng và từ thiện · Khác. Vượt 100% hiện đỏ. Thuế, trả gốc nợ và chuyển nội bộ không nằm trong ngân sách; lãi vay thì có.
 
-**Khoản định kỳ** khai một lần với mẫu bút toán và lịch lặp; đến hạn tạo bản nháp, khớp sao kê thì tự ghép.
+**Khoản định kỳ** khai một lần với mẫu bút toán và lịch lặp; đến hạn tạo đề xuất trong Hộp duyệt, giao dịch nhập vào khớp (cùng tài khoản, cùng số tiền, ngày trong ±3 ngày so với hạn) thì gắn vào đề xuất đó, không tạo đề xuất thứ hai.
 
 **Dự báo 31/12** cho mỗi tháng còn lại: thực nhận dự kiến (trung bình 3 tháng × tốc độ tăng trung vị 6 tháng) + khoản định kỳ và khoản lớn đã biết + chi biến động (trung bình 6 tháng). Giá đầu tư giữ nguyên trừ khi đặt giả định. Dải thấp–cao từ dao động thực 6 tháng. Bấm vào thấy đủ thành phần.
 

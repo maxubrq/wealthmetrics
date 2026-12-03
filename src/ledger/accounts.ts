@@ -78,9 +78,7 @@ export interface NewAccount {
 
 /** Add a leaf account under a placeholder parent; book and type come from the parent. */
 export async function createAccount(sql: Tx, input: NewAccount): Promise<Account> {
-  const name = input.name.trim();
-  if (!name) throw new LedgerError('invalid_input', 'tên tài khoản trống');
-  if (name.includes(':')) throw new LedgerError('invalid_input', 'tên tài khoản không được chứa ":"');
+  const name = checkName(input.name);
   const [parent] = await sql<AccountRow[]>`
     select id, book_id as "bookId", type, subtype, is_placeholder as "isPlaceholder"
     from wm_accounts where id = ${input.parentId}`;
@@ -102,6 +100,70 @@ export async function createAccount(sql: Tx, input: NewAccount): Promise<Account
     }
     return translateDbError(e);
   }
+}
+
+function checkName(raw: string): string {
+  const name = raw.trim();
+  if (!name) throw new LedgerError('invalid_input', 'tên tài khoản trống');
+  if (name.includes(':')) throw new LedgerError('invalid_input', 'tên tài khoản không được chứa ":"');
+  return name;
+}
+
+export interface AccountPatch {
+  name?: string;
+  institution?: string | null;
+  /** Only while the account has no postings (Postgres also refuses a currency its postings break). */
+  currency?: string | null;
+  hidden?: boolean;
+}
+
+/**
+ * Edit what SPEC allows on an account: rename, institution, currency (no postings yet), hide/show.
+ * A parent cannot be hidden, and neither can an account whose balance is not zero in every
+ * commodity: hidden money would vanish from the screens while still counting in net worth.
+ */
+export async function updateAccount(sql: Tx, id: number, patch: AccountPatch): Promise<Account> {
+  const [cur] = await sql<AccountRow[]>`
+    select id, book_id as "bookId", currency, is_placeholder as "isPlaceholder" from wm_accounts where id = ${id}`;
+  if (!cur) throw new LedgerError('not_found', `không có tài khoản ${id}`);
+
+  const name = patch.name === undefined ? undefined : checkName(patch.name);
+  const institution = patch.institution === undefined ? undefined : patch.institution?.trim() || null;
+  const currency = patch.currency === undefined ? undefined : patch.currency || null;
+
+  if (currency !== undefined && currency !== cur.currency) {
+    const [used] = await sql<{ n: number }[]>`select count(*)::int as n from wm_postings where account_id = ${id}`;
+    if (used?.n) throw new LedgerError('invalid_input', 'tài khoản đã có bút toán: không đổi loại tiền được');
+  }
+  if (patch.hidden === true) {
+    if (cur.isPlaceholder) throw new LedgerError('invalid_input', 'không ẩn tài khoản cha; ẩn từng tài khoản con');
+    const held = await sql<{ commodity: string; total: string }[]>`
+      select p.commodity, sum(p.amount)::text as total
+      from wm_postings p join wm_transactions t on t.id = p.transaction_id
+      where p.account_id = ${id} and t.status = 'posted'
+      group by p.commodity having sum(p.amount) <> 0`;
+    if (held.length > 0) {
+      throw new LedgerError('invalid_input', 'tài khoản còn số dư: chuyển hết tiền đi rồi mới ẩn');
+    }
+  }
+
+  try {
+    await sql`
+      update wm_accounts set
+        name = coalesce(${name ?? null}, name),
+        institution = ${institution === undefined ? sql`institution` : institution},
+        currency = ${currency === undefined ? sql`currency` : currency},
+        hidden = coalesce(${patch.hidden ?? null}::boolean, hidden)
+      where id = ${id}`;
+  } catch (e) {
+    if (typeof e === 'object' && e && 'code' in e && (e as { code: string }).code === '23505') {
+      throw new LedgerError('invalid_input', `đã có tài khoản "${name ?? ''}" ở đây`, { cause: e });
+    }
+    return translateDbError(e);
+  }
+  const acc = (await listAccounts(sql, { bookId: cur.bookId })).find((a) => a.id === id);
+  if (!acc) throw new Error('account vanished after update');
+  return acc;
 }
 
 /**

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Fragment, Suspense } from 'react';
-import { addAssertionAction, createAccountAction, setOpeningAction } from '../actions';
+import { addAssertionAction, createAccountAction, setHiddenAction, setOpeningAction, updateAccountAction } from '../actions';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
 import { Frame, FrameSkeleton, TopBar } from '@/src/components/Shell';
@@ -70,8 +70,9 @@ function buildGroups(
   accounts: Account[],
   bal: Map<string, Decimal>,
   recs: Map<string, ReconcileRow>,
+  showHidden: boolean,
 ): Group[] {
-  const mine = accounts.filter((a) => a.bookId === book.id && !a.hidden);
+  const mine = accounts.filter((a) => a.bookId === book.id && (showHidden || !a.hidden));
   const root = (name: string) => mine.find((a) => a.parentId === null && a.name === name);
   const assets = root('Tài sản');
   const debts = root('Nợ');
@@ -125,6 +126,8 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const view: View = sp.book === 'business' || sp.book === 'all' ? sp.book : 'personal';
   const selectedId = typeof sp.acc === 'string' ? Number.parseInt(sp.acc, 10) : NaN;
+  const showHidden = sp.an === '1';
+  const q = (extra: string) => `/tai-khoan?book=${view}${showHidden ? '&an=1' : ''}${extra}`;
 
   const sql = getSql();
   const now = new Date();
@@ -184,7 +187,7 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {buildGroups(book, accounts, bal, recs).map((g) => (
+                    {buildGroups(book, accounts, bal, recs, showHidden).map((g) => (
                       <Fragment key={g.name}>
                         <tr className="group">
                           <td colSpan={2}>{g.name}</td>
@@ -209,7 +212,8 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
                               className={l.account.id === selected?.id ? 'selected' : undefined}
                             >
                               <td className="indent">
-                                <Link href={`/tai-khoan?book=${view}&acc=${l.account.id}`}>{l.label}</Link>
+                                <Link href={q(`&acc=${l.account.id}`)}>{l.label}</Link>
+                                {l.account.hidden ? <span className="meta"> · đã ẩn</span> : null}
                               </td>
                               <td className="meta num">{l.commodity ?? '—'}</td>
                               <td>
@@ -240,6 +244,11 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
                   </tbody>
                 </table>
               </div>
+              <HiddenToggle
+                count={accounts.filter((a) => a.bookId === book.id && a.hidden).length}
+                showHidden={showHidden}
+                href={`/tai-khoan?book=${view}${showHidden ? '' : '&an=1'}${selected ? `&acc=${selected.id}` : ''}`}
+              />
             </section>
           ))}
         </div>
@@ -252,6 +261,7 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
               recs={selectedRecs}
               hasPostings={(counts.get(selected.id) ?? 0) > 0}
               asOf={asOf}
+              key={selected.id}
             />
           ) : (
             <>
@@ -297,6 +307,15 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
         </aside>
       </Frame>
     </>
+  );
+}
+
+function HiddenToggle({ count, showHidden, href }: { count: number; showHidden: boolean; href: string }) {
+  if (count === 0) return null;
+  return (
+    <p className="meta" style={{ margin: '12px 0 0' }}>
+      <Link href={href}>{showHidden ? `Thôi hiện ${count} tài khoản đã ẩn` : `Hiện ${count} tài khoản đã ẩn`}</Link>
+    </p>
   );
 }
 
@@ -403,6 +422,43 @@ function AccountPanel({
           </ActionForm>
         </div>
       ) : null}
+
+      <div className="minor">
+        <div className="head">
+          <span className="head__title">Sửa tài khoản</span>
+          <span className="meta">lịch sử sửa nằm trong nhật ký</span>
+        </div>
+        <ActionForm action={updateAccountAction} submit="Lưu" buttonClass="btn btn--ghost">
+          <input type="hidden" name="accountId" value={account.id} />
+          <label className="field">
+            <span className="meta">Tên</span>
+            <input name="name" className="input" defaultValue={account.name} required />
+          </label>
+          <label className="field">
+            <span className="meta">Ngân hàng, ví dụ Techcombank (dùng để gán sao kê)</span>
+            <input name="institution" className="input" defaultValue={account.institution ?? ''} />
+          </label>
+          {!hasPostings ? (
+            <label className="field">
+              <span className="meta">Loại tiền, chỉ đổi được khi chưa có bút toán</span>
+              <select name="currency" className="input num" defaultValue={account.currency ?? ''}>
+                <option value="VND">VND</option>
+                <option value="USD">USD</option>
+                <option value="">Nhiều loại</option>
+              </select>
+            </label>
+          ) : null}
+        </ActionForm>
+        <ActionForm
+          action={setHiddenAction}
+          submit={account.hidden ? 'Hiện lại tài khoản' : 'Ẩn tài khoản'}
+          buttonClass="btn btn--ghost"
+          confirm={account.hidden ? undefined : `Ẩn ${account.name}? Tài khoản phải có số dư 0; hiện lại được bất cứ lúc nào.`}
+        >
+          <input type="hidden" name="accountId" value={account.id} />
+          <input type="hidden" name="hidden" value={account.hidden ? 'false' : 'true'} />
+        </ActionForm>
+      </div>
     </>
   );
 }

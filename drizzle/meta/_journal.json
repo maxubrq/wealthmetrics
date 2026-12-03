@@ -36,6 +36,13 @@
       "when": 1796269320369,
       "tag": "0004_roles_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796269380369,
+      "tag": "0005_account_edit",
+      "breakpoints": true
     }
   ]
 }

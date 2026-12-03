@@ -15,6 +15,7 @@ import {
   reverseTransaction,
   setManualRate,
   setOpeningBalance,
+  updateAccount,
 } from '@/src/ledger';
 import { requireAuth } from '@/src/lib/auth-server';
 import { isIsoDate } from '@/src/lib/dates';
@@ -145,5 +146,24 @@ export async function createAccountAction(_: FormState, form: FormData): Promise
       institution: str(form, 'institution') || null,
     });
     return `Đã thêm ${a.path}`;
+  });
+}
+
+export async function updateAccountAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const a = await updateAccount(getSql(), int(form, 'accountId'), {
+      name: str(form, 'name'),
+      institution: str(form, 'institution') || null,
+      ...(form.has('currency') ? { currency: str(form, 'currency') || null } : {}),
+    });
+    return `Đã lưu ${a.path.replace(/:/g, ' · ')}`;
+  });
+}
+
+export async function setHiddenAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const hidden = str(form, 'hidden') === 'true';
+    const a = await updateAccount(getSql(), int(form, 'accountId'), { hidden });
+    return hidden ? `Đã ẩn ${a.name}` : `Đã hiện lại ${a.name}`;
   });
 }
