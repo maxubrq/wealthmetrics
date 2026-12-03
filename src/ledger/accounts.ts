@@ -104,9 +104,18 @@ export async function createAccount(sql: Tx, input: NewAccount): Promise<Account
   }
 }
 
-/** Number of postings (any status) per account that has at least one. */
-export async function postingCounts(sql: Tx): Promise<Map<number, number>> {
+/**
+ * Number of live postings (any status) per account that has at least one. A posting is not live
+ * when its transaction has been reversed, or is itself a reversal: the pair cancels out, so an
+ * account whose only entry was reversed counts as empty again (and can take a new opening balance).
+ */
+export async function livePostingCounts(sql: Tx): Promise<Map<number, number>> {
   const rows = await sql<{ accountId: number; n: number }[]>`
-    select account_id as "accountId", count(*)::int as n from wm_postings group by account_id`;
+    select p.account_id as "accountId", count(*)::int as n
+    from wm_postings p
+    join wm_transactions t on t.id = p.transaction_id
+    where t.reverses_id is null
+      and not exists (select 1 from wm_transactions r where r.reverses_id = t.id)
+    group by p.account_id`;
   return new Map(rows.map((r) => [r.accountId, r.n]));
 }

@@ -13,7 +13,7 @@ import {
   isReconcilable,
   listAccounts,
   listBooks,
-  postingCounts,
+  livePostingCounts,
   reconcile,
   type Account,
   type Book,
@@ -134,7 +134,7 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
     listAccounts(sql),
     balances(sql, { asOf }),
     reconcile(sql, { asOf }),
-    postingCounts(sql),
+    livePostingCounts(sql),
   ]);
   const bal = new Map(balRows.map((b) => [`${b.accountId}|${b.commodity}`, b.amount]));
   const recs = new Map(recRows.map((r) => [`${r.account.id}|${r.commodity}`, r]));

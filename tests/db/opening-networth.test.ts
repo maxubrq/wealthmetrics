@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   Decimal,
   balanceOf,
+  livePostingCounts,
   netWorth,
   recordTransaction,
   reverseTransaction,
@@ -94,6 +95,20 @@ describe('opening balances and net worth', () => {
     const second = await setOpeningBalance(db.sql, { accountId: acc, amount: D('6000000'), asOf });
     expect(second.created).toBe(true);
     expect((await balanceOf(db.sql, acc, 'VND', asOf)).toFixed()).toBe('6000000');
+  });
+
+  it('counts only live postings: an opening reversed by its pair no longer counts, so the form comes back', async () => {
+    const acc = fx.acc('personal', 'Tài sản:Tiền:MoMo').id;
+    expect((await livePostingCounts(db.sql)).get(acc) ?? 0).toBe(0);
+
+    const first = await setOpeningBalance(db.sql, { accountId: acc, amount: D('1250000'), asOf });
+    expect((await livePostingCounts(db.sql)).get(acc)).toBe(1);
+
+    await reverseTransaction(db.sql, first.id);
+    expect((await livePostingCounts(db.sql)).get(acc) ?? 0).toBe(0);
+
+    await setOpeningBalance(db.sql, { accountId: acc, amount: D('1200000'), asOf });
+    expect((await livePostingCounts(db.sql)).get(acc)).toBe(1);
   });
 
   it('reports a missing rate instead of guessing', async () => {
