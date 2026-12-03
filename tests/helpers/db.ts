@@ -1,17 +1,29 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, inject } from 'vitest';
 import { createSql, type Sql } from '@/src/db/client';
-import { TEMPLATE_DB, withDatabase } from './urls';
+import { asRole, TEMPLATE_DB, withDatabase } from './urls';
+
+export interface TestDb {
+  /** wm_app, the runtime role: every ledger test goes through this connection. */
+  readonly sql: Sql;
+  /** wm_owner: migrations and seed only. */
+  readonly owner: Sql;
+  /** Superuser: catalog checks and fixtures the app may not create (e.g. a new commodity). */
+  readonly admin: Sql;
+  readonly url: string;
+  readonly appUrl: string;
+}
 
 /**
  * A fresh database for this test file, cloned from the migrated + seeded template.
- * Usage: `const db = setupTestDb();` then `db.sql` inside tests.
+ * Usage: `const db = setupTestDb();` then `db.sql` (wm_app) inside tests.
  */
-export function setupTestDb(): { readonly sql: Sql; readonly url: string } {
+export function setupTestDb(): TestDb {
   const adminUrl = inject('adminUrl');
   const name = `wm_t_${randomBytes(6).toString('hex')}`;
   const url = withDatabase(adminUrl, name);
-  let sql: Sql | undefined;
+  const appUrl = asRole(url, 'wm_app');
+  let conns: { sql: Sql; owner: Sql; admin: Sql } | undefined;
 
   beforeAll(async () => {
     const admin = createSql(adminUrl, { max: 1 });
@@ -20,11 +32,15 @@ export function setupTestDb(): { readonly sql: Sql; readonly url: string } {
     } finally {
       await admin.end();
     }
-    sql = createSql(url, { max: 4 });
+    conns = {
+      sql: createSql(appUrl, { max: 4 }),
+      owner: createSql(asRole(url, 'wm_owner'), { max: 1 }),
+      admin: createSql(url, { max: 1 }),
+    };
   });
 
   afterAll(async () => {
-    await sql?.end();
+    if (conns) await Promise.all([conns.sql.end(), conns.owner.end(), conns.admin.end()]);
     const admin = createSql(adminUrl, { max: 1 });
     try {
       await admin.unsafe(`drop database if exists "${name}" with (force)`);
@@ -33,12 +49,22 @@ export function setupTestDb(): { readonly sql: Sql; readonly url: string } {
     }
   });
 
+  const get = (k: 'sql' | 'owner' | 'admin'): Sql => {
+    if (!conns) throw new Error('test database not ready (use inside a test or hook)');
+    return conns[k];
+  };
   return {
     get sql() {
-      if (!sql) throw new Error('test database not ready (use inside a test or hook)');
-      return sql;
+      return get('sql');
+    },
+    get owner() {
+      return get('owner');
+    },
+    get admin() {
+      return get('admin');
     },
     url,
+    appUrl,
   };
 }
 

@@ -22,7 +22,7 @@ Mọi con số trên dashboard đều là truy vấn trên một bảng bút to�
 
 1. **Mọi thứ là tài khoản**, thuộc một trong năm loại: Tài sản, Nợ, Vốn chủ, Thu nhập, Chi phí.
 2. **Mỗi giao dịch là một bút toán gồm ≥ 2 dòng (posting)**, tổng các dòng cùng một loại tiền bằng 0. Database tự chặn bút toán lệch, không dựa vào code ứng dụng. Một bút toán được chạm tài khoản của cả hai sổ (ví dụ rút tiền từ Kinh doanh về Cá nhân), nhưng phần thuộc mỗi sổ phải tự cân: tổng = 0 theo từng (sổ, loại tiền).
-3. **Bút toán đã chốt là bất biến.** Sửa sai bằng bút toán đảo (reversal) rồi ghi lại. Bản nháp (`draft`) sửa thoải mái; chỉ khi `posted` mới khoá.
+3. **Bút toán đã chốt là bất biến.** Sửa sai bằng bút toán đảo (reversal) rồi ghi lại. Bản nháp (`draft`) sửa thoải mái; chỉ khi `posted` mới khoá. Từ giai đoạn 1b role runtime không có `DELETE`, nên cách sửa và bỏ bản nháp được thiết kế lại cùng Hộp duyệt ở giai đoạn 2a.
 4. **Hai mốc thời gian:** ngày nghiệp vụ (`occurred_on`, cho báo cáo) và thời điểm ghi sổ (`recorded_at`, cho kiểm toán).
 5. **Tiền là số thập phân chính xác** (`numeric(28,8)`), mỗi dòng mang mã tiền tệ của chính nó. Không float, không quy đổi khi lưu.
 6. **Đối soát:** mỗi tài khoản thật (ngân hàng, ví, thẻ) có các mốc "số dư theo sao kê". Lệch giữa sổ và sao kê hiện cảnh báo đỏ cho đến khi xử lý.

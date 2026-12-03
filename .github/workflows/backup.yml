@@ -1,0 +1,49 @@
+# Weekly encrypted pg_dump of the WealthMetrics schema (docs/DEPLOY.md §6).
+# Secrets (Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  wm_backup through the Supabase session pooler (port 5432)
+#   AGE_RECIPIENT        age public key "age1…"; the private key stays offline with you
+name: backup
+
+on:
+  schedule:
+    - cron: '0 19 * * 0' # Sunday 19:00 UTC = Monday 02:00 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pg_dump 17 and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Dump, check and encrypt
+        id: backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+          OUT_DIR: ${{ runner.temp }}/backups
+        run: bash scripts/backup.sh
+
+      - name: Keep as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wealthmetrics-backup-${{ github.run_id }}
+          path: ${{ steps.backup.outputs.file }}
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0

@@ -5,6 +5,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/db/schema.ts',
   out: './drizzle',
-  dbCredentials: { url: process.env.DATABASE_URL ?? '' },
-  migrations: { table: 'wm_migrations', schema: 'public' },
+  // Migrations run as wm_owner only; the runtime DATABASE_URL (wm_app) cannot do DDL.
+  dbCredentials: { url: process.env.MIGRATION_DATABASE_URL ?? '' },
+  migrations: { table: 'drizzle_migrations', schema: 'public' },
 });

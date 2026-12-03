@@ -160,32 +160,8 @@ export async function postDraft(sql: Sql, id: number): Promise<void> {
   });
 }
 
-/** Replace a draft's header and lines. Posted entries are rejected by Postgres. */
-export async function updateDraft(
-  sql: Sql,
-  id: number,
-  input: Omit<TransactionInput, 'status' | 'idempotencyKey' | 'source' | 'bookId'> & { bookId: number },
-): Promise<void> {
-  await inTransaction(sql, async (tx) => {
-    const postings = normalise({ ...input, source: 'draft' });
-    await precheck(tx, postings, 'draft');
-    const r = await tx`
-      update wm_transactions
-      set book_id = ${input.bookId}, occurred_on = ${input.occurredOn}, description = ${input.description.trim()},
-          payee = ${input.payee?.trim() || null}
-      where id = ${id}`;
-    if (r.count === 0) throw new LedgerError('not_found', `không có bút toán #${id}`);
-    await tx`delete from wm_postings where transaction_id = ${id}`;
-    await insertPostings(tx, id, postings);
-  });
-}
-
-export async function deleteDraft(sql: Sql, id: number): Promise<void> {
-  await inTransaction(sql, async (tx) => {
-    const r = await tx`delete from wm_transactions where id = ${id}`;
-    if (r.count === 0) throw new LedgerError('not_found', `không có bút toán #${id}`);
-  });
-}
+// Editing or discarding a draft needs DELETE, which the runtime role wm_app does not have
+// (phase 1b). Draft editing is redesigned with the review inbox in phase 2a (SPEC §ledger rule 3).
 
 export interface PostingView {
   lineNo: number;

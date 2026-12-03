@@ -10,7 +10,7 @@ export async function runMigrations(url: string): Promise<void> {
   try {
     await migrate(drizzle(sql), {
       migrationsFolder: MIGRATIONS_FOLDER,
-      migrationsTable: 'wm_migrations',
+      migrationsTable: 'drizzle_migrations',
       migrationsSchema: 'public',
     });
   } finally {

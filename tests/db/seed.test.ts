@@ -74,8 +74,13 @@ describe('seed: two books and the sample account tree from SPEC', () => {
 
   it('is idempotent', async () => {
     const before = (await listAccounts(db.sql)).length;
-    const r = await seed(db.sql);
+    const r = await seed(db.owner);
     expect(r.accountsCreated).toBe(0);
     expect((await listAccounts(db.sql)).length).toBe(before);
+    // The seed lifts FORCE RLS inside its own transaction only.
+    const [unforced] = await db.admin<{ n: number }[]>`
+      select count(*)::int as n from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and c.relname like 'wm\\_%' and not c.relforcerowsecurity`;
+    expect(unforced?.n).toBe(0);
   });
 });

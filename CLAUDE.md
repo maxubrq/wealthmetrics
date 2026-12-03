@@ -23,8 +23,10 @@ Sổ cái tài chính cá nhân chuẩn kế toán kép cho một người dùng
 7. Hai role Postgres, không dùng chung:
    - `wm_owner` sở hữu bảng, trigger, hàm; chỉ dùng để chạy migration. Chuỗi kết nối của role này không bao giờ lên Vercel.
    - `wm_app` là role runtime của app: chỉ quyền DML tối thiểu (postings và audit chỉ `SELECT, INSERT`; không `DELETE`, `TRUNCATE`, `ALTER`, không sở hữu đối tượng nào).
-   - Mọi bảng `wm_` bật `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy chỉ mở cho `wm_app`. Tắt Data API của Supabase (`service_role` vượt được RLS).
-   - Bảng mới nào cũng phải có RLS, policy và grant cho `wm_app` ngay trong migration tạo ra nó.
+   - `wm_backup` chỉ dùng cho `pg_dump`: chỉ `SELECT`, không ghi gì.
+   - Mọi bảng `wm_` bật `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy chỉ mở cho `wm_app` (và `FOR SELECT` cho `wm_backup`). Tắt Data API của Supabase (`service_role` vượt được RLS).
+   - Hàm `wm_` ghim `search_path = pg_catalog, public, pg_temp` và gọi bảng kèm schema `public.`, để bảng tạm cùng tên không đánh lừa được trigger.
+   - Bảng mới nào cũng phải có RLS (`ENABLE` + `FORCE`), policy và grant cho `wm_app`, policy `FOR SELECT` và grant `SELECT` cho `wm_backup`, ngay trong migration tạo ra nó (`npm run db:check` và test catalog sẽ báo nếu thiếu).
 8. Test chạy trên Postgres thật (local hoặc nhánh Supabase), không mock database.
 9. Khoá API và bí mật chỉ nằm trong biến môi trường, không trong database, không commit.
 10. Sao kê, báo cáo thật và mọi file dữ liệu cá nhân chỉ nằm trong `samples/` (đã gitignore). Test dùng dữ liệu tổng hợp hoặc đã ẩn danh, không dùng file thật.

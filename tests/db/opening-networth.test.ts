@@ -97,7 +97,7 @@ describe('opening balances and net worth', () => {
   });
 
   it('reports a missing rate instead of guessing', async () => {
-    await db.sql`insert into wm_commodities (code, name, kind, decimals) values ('BTC', 'Bitcoin', 'crypto', 8)`;
+    await db.admin`insert into wm_commodities (code, name, kind, decimals) values ('BTC', 'Bitcoin', 'crypto', 8)`;
     const btc = await setOpeningBalance(db.sql, {
       accountId: fx.acc('personal', 'Tài sản:Đầu tư:Crypto').id,
       amount: D('0.5'),

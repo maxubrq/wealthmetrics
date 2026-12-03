@@ -13,7 +13,10 @@
     "test:db": "vitest run --project db",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db.ts migrate",
-    "db:seed": "tsx scripts/db.ts seed"
+    "db:seed": "tsx scripts/db.ts seed",
+    "db:check": "tsx scripts/db.ts check",
+    "backup": "bash scripts/backup.sh",
+    "backup:restore": "tsx scripts/restore-backup.ts"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

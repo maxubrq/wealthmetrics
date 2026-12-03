@@ -63,6 +63,7 @@ describe('posting rules', () => {
     const cash = fx.acc('personal', 'Tài sản:Tiền:Tiền mặt VND').id;
     const tcb = fx.acc('personal', 'Tài sản:Tiền:Techcombank').id;
     await insertRaw(db.sql, { bookId: fx.personal.id, description: 'có bút toán', lines: [[cash, '1', 'VND'], [tcb, '-1', 'VND']] });
-    await rejectsWith(db.sql`delete from wm_accounts where id = ${cash}`, '23503');
+    await rejectsWith(db.sql`delete from wm_accounts where id = ${cash}`, '42501');
+    await rejectsWith(db.admin`delete from wm_accounts where id = ${cash}`, '23503');
   });
 });

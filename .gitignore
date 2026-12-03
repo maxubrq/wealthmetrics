@@ -13,3 +13,6 @@ next-env.d.ts
 *.pem
 npm-debug.log*
 samples/
+
+# encrypted backups made locally (scripts/backup.sh)
+backups/

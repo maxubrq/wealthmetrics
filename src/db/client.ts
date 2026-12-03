@@ -36,11 +36,27 @@ export function createSql(url: string, options: { max?: number } = {}): Sql {
 
 const globalForSql = globalThis as unknown as { wmSql?: Sql };
 
+/** Role names the runtime must never connect as (CLAUDE.md rule 7). */
+const FORBIDDEN_RUNTIME_ROLES = ['wm_owner', 'postgres', 'supabase_admin', 'service_role'];
+
+/**
+ * Throw if a runtime URL logs in as an owner or admin role. Supabase pooler user names look like
+ * "wm_app.<project-ref>"; the part before the first dot is the role.
+ */
+export function assertRuntimeUrl(url: string): void {
+  const user = decodeURIComponent(new URL(url).username);
+  const role = user.split('.')[0] ?? '';
+  if (FORBIDDEN_RUNTIME_ROLES.includes(role)) {
+    throw new Error(`DATABASE_URL must use the runtime role wm_app, not ${role} (see docs/DEPLOY.md)`);
+  }
+}
+
 /** App-wide client (one per server process; survives dev hot reloads). */
 export function getSql(): Sql {
   if (!globalForSql.wmSql) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error('DATABASE_URL is not set');
+    assertRuntimeUrl(url);
     globalForSql.wmSql = createSql(url);
   }
   return globalForSql.wmSql;
