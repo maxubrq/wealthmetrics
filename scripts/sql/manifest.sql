@@ -11,7 +11,14 @@ select json_build_object(
     'wm_postings', (select count(*) from public.wm_postings),
     'wm_balance_assertions', (select count(*) from public.wm_balance_assertions),
     'wm_prices', (select count(*) from public.wm_prices),
-    'wm_audit_log', (select count(*) from public.wm_audit_log)
+    'wm_audit_log', (select count(*) from public.wm_audit_log),
+    'wm_imports', (select count(*) from public.wm_imports),
+    'wm_raw_events', (select count(*) from public.wm_raw_events),
+    'wm_match_rules', (select count(*) from public.wm_match_rules),
+    'wm_recurring_rules', (select count(*) from public.wm_recurring_rules),
+    'wm_proposals', (select count(*) from public.wm_proposals),
+    'wm_proposal_events', (select count(*) from public.wm_proposal_events),
+    'wm_budgets', (select count(*) from public.wm_budgets)
   ),
   'posted_transactions', (select count(*) from public.wm_transactions where status = 'posted'),
   'max_transaction_id', (select coalesce(max(id), 0) from public.wm_transactions),

@@ -100,12 +100,14 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | `loans` | Điều khoản cho vay | account_id, counterparty, principal, rate, schedule, due_on, collateral, note, attachments |
 | `balance_assertions` | Số dư theo sao kê | account_id, on_date, amount, commodity |
 | `budgets` | Ngân sách | account_id (một trong 10 tài khoản Chi phí của sổ Cá nhân), month, limit, currency. Hạng mục chính là tài khoản chi phí, không có bảng `categories` riêng |
-| `recurring_rules` | Khoản định kỳ | template postings, rrule, next_on, auto_post |
+| `recurring_rules` | Khoản định kỳ | name, account_id (tài khoản trả/nhận), counter_account_id, amount (có dấu, phía account_id), commodity, freq (weekly/monthly/yearly), interval, start_on, end_on, next_on, auto_post, enabled. Mẫu hai dòng; khoản nhiều dòng (gốc + lãi) để sau |
 | `goals` | Mục tiêu | metric (net_take_home, net_worth, savings_rate…), target, currency, period |
 | `tax_rules` | Thuế suất có hiệu lực theo ngày | jurisdiction, activity, rate_vat, rate_pit, threshold, effective_from, effective_to |
-| `raw_events` | Hộp thư tích hợp (chỉ ghi thêm) | source, external_id, account_id, occurred_on, amount, commodity, description, payload jsonb, received_at |
-| `proposals` | Đề xuất trong Hộp duyệt | raw_event_id(s), recurring_rule_id, postings jsonb, status (pending/approved/skipped), match_rule_id, transaction_id khi đã duyệt |
-| `match_rules` | Quy tắc tự gán | pattern, phạm vi (nguồn/tài khoản), account_id đối ứng, priority, auto_approve |
+| `imports` | Nhật ký mỗi lần tải file (chỉ ghi thêm) | source, account_id, file_name, file_sha256, period_from/to, closing_balance, rows_total, rows_new |
+| `raw_events` | Hộp thư tích hợp (chỉ ghi thêm) | import_id, source, external_id, account_id, occurred_on, amount (có dấu, phía tài khoản, đã gồm phí), commodity, description, fee, balance_after, payload jsonb, received_at |
+| `proposals` | Đề xuất trong Hộp duyệt | kind (single/transfer/recurring), status (pending/approved/skipped/merged), book_id, occurred_on, description, postings jsonb (mỗi dòng có role event/fee/counter/clearing), match_rule_id, recurring_rule_id + due_on (unique), transaction_id khi đã duyệt, merged_into, hint. Đã quyết thì không đổi nữa |
+| `proposal_events` | Dòng sao kê nào đứng sau đề xuất nào | proposal_id, raw_event_id, active; mỗi dòng sao kê thuộc tối đa một đề xuất còn hiệu lực |
+| `match_rules` | Quy tắc tự gán | pattern, kind (contains: không dấu, không phân biệt hoa thường, bỏ qua dấu câu; regex: trên chữ không dấu), phạm vi (source, account_id, sign), counter_account_id, priority (nhỏ chạy trước, hoà thì quy tắc cũ hơn), auto_approve, enabled |
 | `audit_log` | Ai đổi gì, lúc nào | table, row_id, action, before, after, at |
 
 Ràng buộc nằm trong Postgres, không trong code:
@@ -207,11 +209,13 @@ Ghép giao dịch: tiền về khớp kỳ thanh toán (cùng số tiền, ngày
 
 `external_id` của dòng sao kê: mã tham chiếu của ngân hàng; nguồn không có mã thì `sha256(tài khoản | ngày | số tiền | mô tả | số dư sau giao dịch)` kèm thứ tự trong các dòng trùng y hệt cùng ngày. Import lại cùng file không tạo bản ghi mới.
 
+Thứ tự xử lý một dòng sao kê mới: (1) gắn vào đề xuất còn hiệu lực đã có dòng ở tài khoản này, cùng số tiền, ngày lệch ≤ 3 (khoản định kỳ, hoặc nửa kia của chuyển nội bộ mà quy tắc đã gán); (2) ghép chuyển nội bộ; (3) `match_rules`; (4) để trống tài khoản đối ứng chờ gán tay. Ghép chuyển nội bộ chỉ khi cả hai dòng chưa được gán sang tài khoản khác; dòng nửa kia đã duyệt riêng thì không tự ghép mà gắn cờ để người duyệt đảo bút toán cũ. Đề xuất chuyển nội bộ không bao giờ tự duyệt. Phí rút nằm trong cột phí của dòng gốc, ghi vào `Chi phí:Phí chuyển tiền:<ngân hàng>` của sổ chứa dòng đó (không có thì `Chi phí:Khác`). Định dạng "CSV chuẩn" của app (ngay, so_tien hoặc ghi_no/ghi_co, mo_ta, ma_gd, so_du, phi) dùng cho test và cho sao kê chưa có parser riêng.
+
 Chuyển nội bộ: hai dòng ở hai tài khoản của mình, cùng loại tiền, ngược dấu, số tiền bằng nhau (hoặc lệch đúng bằng phí ghi trên dòng gốc), ngày cách nhau tối đa 3 ngày, được ghép thành MỘT bút toán chuyển, không phụ thuộc thứ tự import. Chuyển giữa hai sổ ghi đủ để mỗi sổ tự cân, ví dụ rút Payoneer về VIB USD: sổ Kinh doanh Payoneer − / Vốn chủ:Rút về Cá nhân + / Phí chuyển tiền:Payoneer +; sổ Cá nhân VIB USD + / Thu nhập:Rút từ Kinh doanh −.
 
 ## Ngân sách, định kỳ, dự báo, mục tiêu
 
-**Ngân sách** 10 hạng mục: Nhà ở và tiện ích · Ăn uống · Đi lại · Sức khoẻ và bảo hiểm · Gia đình và giáo dục · Mua sắm cá nhân · Giải trí và du lịch · Subscription và dịch vụ số · Quà tặng và từ thiện · Khác. Vượt 100% hiện đỏ. Thuế, trả gốc nợ và chuyển nội bộ không nằm trong ngân sách; lãi vay thì có.
+**Ngân sách** 10 hạng mục: Nhà ở và tiện ích · Ăn uống · Đi lại · Sức khoẻ và bảo hiểm · Gia đình và giáo dục · Mua sắm cá nhân · Giải trí và du lịch · Subscription và dịch vụ số · Quà tặng và từ thiện · Khác. Vượt 100% hiện đỏ. Thuế, trả gốc nợ và chuyển nội bộ không nằm trong ngân sách; lãi vay thì có. Đã chi = tổng posting đã ghi vào 10 tài khoản này (gồm tài khoản con) trong tháng, quy ra VND theo tỷ giá; thuế, gốc nợ, chuyển nội bộ không bao giờ ghi vào các tài khoản đó nên tự nhiên bị loại. Lãi vay ghi vào hạng mục của khoản vay (mặc định Khác).
 
 **Khoản định kỳ** khai một lần với mẫu bút toán và lịch lặp; đến hạn tạo đề xuất trong Hộp duyệt, giao dịch nhập vào khớp (cùng tài khoản, cùng số tiền, ngày trong ±3 ngày so với hạn) thì gắn vào đề xuất đó, không tạo đề xuất thứ hai.
 

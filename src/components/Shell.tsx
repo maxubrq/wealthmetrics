@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-export type Tab = 'overview' | 'ledger' | 'accounts';
+export type Tab = 'overview' | 'ledger' | 'accounts' | 'budget';
 
 const TABS: { key: Tab; href: string; label: string }[] = [
   { key: 'overview', href: '/', label: 'Tổng quan' },
   { key: 'ledger', href: '/so-cai', label: 'Sổ cái' },
   { key: 'accounts', href: '/tai-khoan', label: 'Tài khoản' },
+  { key: 'budget', href: '/ngan-sach', label: 'Ngân sách' },
 ];
 
 /** Top bar (§4.3): brand cols 1–2, tabs cols 3–9, page controls cols 10–12. */
@@ -62,6 +63,18 @@ export function NewEntryButton() {
     <Link href="/so-cai/moi" className="btn">
       + Bút toán
     </Link>
+  );
+}
+
+/** Right side of the ledger bar (Ledger.dc.html): import link, then the new-entry button. */
+export function LedgerActions() {
+  return (
+    <>
+      <Link href="/so-cai/import" className="topbar__link">
+        Import sao kê
+      </Link>
+      <NewEntryButton />
+    </>
   );
 }
 

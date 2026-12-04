@@ -2,10 +2,11 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { reverseAction } from '../actions';
 import { ActionForm } from '@/src/components/ActionForm';
-import { Frame, FrameSkeleton, NewEntryButton, TopBar } from '@/src/components/Shell';
+import { Frame, FrameSkeleton, LedgerActions, TopBar } from '@/src/components/Shell';
 import { getSql } from '@/src/db/client';
-import { Decimal, listAccounts, listTransactions, type Account, type TransactionView } from '@/src/ledger';
+import { Decimal, listAccounts, listBooks, listTransactions, type Account, type TransactionView } from '@/src/ledger';
 import { todayVN, timeVN } from '@/src/lib/dates';
+import { Inbox } from './Inbox';
 import { formatDate, formatExact, formatShortDate, tableDecimals, unitOf } from '@/src/lib/format';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -22,6 +23,7 @@ const SOURCE: Record<string, string> = {
   manual: 'nhập tay',
   opening: 'đầu kỳ',
   reversal: 'đảo',
+  inbox: 'hộp duyệt',
 };
 
 const isBalanceSheet = (a: Account | undefined) => a?.type === 'asset' || a?.type === 'liability';
@@ -68,13 +70,14 @@ async function Ledger({ searchParams }: { searchParams: SearchParams }) {
   const sql = getSql();
   const now = new Date();
   const asOf = todayVN(now);
-  const [txns, accounts] = await Promise.all([listTransactions(sql, { limit: 300 }), listAccounts(sql)]);
+  const [txns, accounts, books] = await Promise.all([listTransactions(sql, { limit: 300 }), listAccounts(sql), listBooks(sql)]);
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const written = typeof sp.ghi === 'string' ? sp.ghi : null;
+  const picked = typeof sp.p === 'string' ? Number.parseInt(sp.p, 10) : null;
 
   return (
     <>
-      <TopBar active="ledger" right={<NewEntryButton />} />
+      <TopBar active="ledger" right={<LedgerActions />} />
       <Frame
         title="Sổ cái"
         foot={[
@@ -83,6 +86,7 @@ async function Ledger({ searchParams }: { searchParams: SearchParams }) {
           `Cập nhật ${timeVN(now)} · ${formatDate(asOf)}`,
         ]}
       >
+        <Inbox sql={sql} selectedId={picked} accounts={accounts} books={books} />
         <section className="span-all block">
           <div className="head">
             <span className="head__title">Sổ cái</span>

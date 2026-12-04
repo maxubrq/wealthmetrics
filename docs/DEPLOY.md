@@ -97,7 +97,7 @@ Sau khi xong, có thể xoá `MIGRATION_DATABASE_URL` khỏi `.env.local` và ch
    | `DATABASE_URL` | chuỗi `wm_app`, transaction pooler 6543 |
    | `AUTH_USERNAME` | tên đăng nhập Basic Auth |
    | `AUTH_PASSWORD` | mật khẩu dài ngẫu nhiên (bước 1) |
-   | `CRON_SECRET` | chuỗi ngẫu nhiên (bước 1), dùng từ giai đoạn 2b |
+   | `CRON_SECRET` | chuỗi ngẫu nhiên (bước 1), ít nhất 16 ký tự; từ giai đoạn 2a dùng cho `/api/cron/recurring` (lịch trong `vercel.json`, 06:00 giờ VN) |
 
    **Không bao giờ** thêm `MIGRATION_DATABASE_URL` hay `BACKUP_DATABASE_URL` lên Vercel.
 3. **Settings → Functions → Function Region:** chọn cùng vùng với Supabase (ví dụ Seoul `icn1` nếu DB ở `ap-northeast-2`, Singapore `sin1` nếu ở `ap-southeast-1`).

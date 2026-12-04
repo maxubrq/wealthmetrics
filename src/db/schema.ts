@@ -23,6 +23,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
@@ -143,8 +144,8 @@ export const transactions = pgTable(
     reversesId: ref('reverses_id')
       .unique()
       .references((): AnyPgColumn => transactions.id),
-    rawEventId: ref('raw_event_id'), // reserved: wm_raw_events (phase 2)
-    recurringRuleId: ref('recurring_rule_id'), // reserved: wm_recurring_rules (phase 3)
+    rawEventId: ref('raw_event_id'), // reserved; statement lines link to entries through wm_proposals
+    recurringRuleId: ref('recurring_rule_id').references((): AnyPgColumn => recurringRules.id),
     createdAt: createdAt(),
   },
   (t) => [
@@ -241,4 +242,192 @@ export const auditLog = pgTable(
     actor: text('actor').notNull().default(sql`current_user`),
   },
   (t) => [index('wm_audit_log_row_idx').on(t.tableName, t.rowId)],
+);
+
+// ── Phase 2a: statement import, review inbox, rules, budgets, recurring ─────────────────────────
+
+export const matchKind = pgEnum('wm_match_kind', ['contains', 'regex']);
+export const proposalKind = pgEnum('wm_proposal_kind', ['single', 'transfer', 'recurring']);
+export const proposalStatus = pgEnum('wm_proposal_status', ['pending', 'approved', 'skipped', 'merged']);
+export const recurFreq = pgEnum('wm_recur_freq', ['weekly', 'monthly', 'yearly']);
+
+/** One uploaded statement file (a log: importing the same file again adds a row, no raw events). */
+export const imports = pgTable('wm_imports', {
+  id: id(),
+  source: text('source').notNull(),
+  accountId: ref('account_id')
+    .notNull()
+    .references(() => accounts.id),
+  fileName: text('file_name').notNull(),
+  fileSha256: text('file_sha256').notNull(),
+  periodFrom: date('period_from'),
+  periodTo: date('period_to'),
+  closingBalance: money('closing_balance'),
+  rowsTotal: integer('rows_total').notNull(),
+  rowsNew: integer('rows_new').notNull(),
+  createdAt: createdAt(),
+});
+
+/** Integration inbox: one statement line (append-only). Amounts are signed from the account's side. */
+export const rawEvents = pgTable(
+  'wm_raw_events',
+  {
+    id: id(),
+    importId: ref('import_id').references(() => imports.id),
+    source: text('source').notNull(),
+    externalId: text('external_id').notNull(),
+    accountId: ref('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    occurredOn: date('occurred_on').notNull(),
+    amount: money('amount').notNull(),
+    commodity: text('commodity')
+      .notNull()
+      .references(() => commodities.code),
+    description: text('description').notNull(),
+    /** Fee charged on this line, included in `amount` (positive, same commodity). */
+    fee: money('fee'),
+    balanceAfter: money('balance_after'),
+    payload: jsonb('payload').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('wm_raw_events_source_external_id_key').on(t.source, t.externalId),
+    index('wm_raw_events_account_idx').on(t.accountId, t.occurredOn),
+    check('wm_raw_events_amount_nonzero_chk', sql`${t.amount} <> 0`),
+    check('wm_raw_events_fee_chk', sql`${t.fee} is null or ${t.fee} > 0`),
+  ],
+);
+
+export const matchRules = pgTable(
+  'wm_match_rules',
+  {
+    id: id(),
+    pattern: text('pattern').notNull(),
+    kind: matchKind('kind').notNull().default('contains'),
+    /** Scope: only lines from this source / this account; null = any. */
+    source: text('source'),
+    accountId: ref('account_id').references(() => accounts.id),
+    /** 1 = money in, -1 = money out, null = either. */
+    sign: smallint('sign'),
+    counterAccountId: ref('counter_account_id')
+      .notNull()
+      .references(() => accounts.id),
+    /** Lower runs first. */
+    priority: integer('priority').notNull().default(100),
+    autoApprove: boolean('auto_approve').notNull().default(false),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('wm_match_rules_sign_chk', sql`${t.sign} is null or ${t.sign} in (-1, 1)`),
+    check('wm_match_rules_pattern_chk', sql`length(btrim(${t.pattern})) > 0`),
+  ],
+);
+
+/** A recurring payment on `account_id`, `amount` signed from that account's side. */
+export const recurringRules = pgTable(
+  'wm_recurring_rules',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    accountId: ref('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    counterAccountId: ref('counter_account_id')
+      .notNull()
+      .references(() => accounts.id),
+    amount: money('amount').notNull(),
+    commodity: text('commodity')
+      .notNull()
+      .references(() => commodities.code),
+    freq: recurFreq('freq').notNull(),
+    interval: smallint('interval').notNull().default(1),
+    /** First due date; later ones keep its day of month / weekday. */
+    startOn: date('start_on').notNull(),
+    endOn: date('end_on'),
+    /** Next due date not yet turned into a proposal. */
+    nextOn: date('next_on').notNull(),
+    autoPost: boolean('auto_post').notNull().default(false),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('wm_recurring_rules_amount_nonzero_chk', sql`${t.amount} <> 0`),
+    check('wm_recurring_rules_interval_chk', sql`${t.interval} between 1 and 366`),
+  ],
+);
+
+/** A proposed entry in the review inbox. `postings` is [{accountId|null, amount, commodity, memo}]. */
+export const proposals = pgTable(
+  'wm_proposals',
+  {
+    id: id(),
+    kind: proposalKind('kind').notNull(),
+    status: proposalStatus('status').notNull().default('pending'),
+    bookId: ref('book_id')
+      .notNull()
+      .references(() => books.id),
+    occurredOn: date('occurred_on').notNull(),
+    description: text('description').notNull(),
+    postings: jsonb('postings').notNull(),
+    matchRuleId: ref('match_rule_id').references(() => matchRules.id),
+    recurringRuleId: ref('recurring_rule_id').references(() => recurringRules.id),
+    dueOn: date('due_on'),
+    transactionId: ref('transaction_id').references(() => transactions.id),
+    mergedInto: ref('merged_into').references((): AnyPgColumn => proposals.id),
+    /** Something the reviewer should know, e.g. "có thể là nửa kia của bút toán #12". */
+    hint: text('hint'),
+    createdAt: createdAt(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('wm_proposals_recurring_due_key').on(t.recurringRuleId, t.dueOn),
+    index('wm_proposals_status_idx').on(t.status, t.occurredOn),
+    check('wm_proposals_approved_chk', sql`(${t.status} = 'approved') = (${t.transactionId} is not null)`),
+    check('wm_proposals_merged_chk', sql`(${t.status} = 'merged') = (${t.mergedInto} is not null)`),
+  ],
+);
+
+/** Which statement lines a proposal stands for. A line backs at most one live proposal. */
+export const proposalEvents = pgTable(
+  'wm_proposal_events',
+  {
+    id: id(),
+    proposalId: ref('proposal_id')
+      .notNull()
+      .references(() => proposals.id),
+    rawEventId: ref('raw_event_id')
+      .notNull()
+      .references(() => rawEvents.id),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('wm_proposal_events_live_key').on(t.rawEventId).where(sql`${t.active}`),
+    index('wm_proposal_events_proposal_idx').on(t.proposalId),
+  ],
+);
+
+/** Monthly limit for one of the ten personal expense accounts (budget categories). */
+export const budgets = pgTable(
+  'wm_budgets',
+  {
+    id: id(),
+    accountId: ref('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    /** First day of the month. */
+    month: date('month').notNull(),
+    amount: money('amount').notNull(),
+    currency: text('currency')
+      .notNull()
+      .references(() => commodities.code),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wm_budgets_account_month_key').on(t.accountId, t.month),
+    check('wm_budgets_month_chk', sql`extract(day from ${t.month}) = 1`),
+    check('wm_budgets_amount_chk', sql`${t.amount} >= 0`),
+  ],
 );

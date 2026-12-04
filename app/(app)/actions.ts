@@ -9,7 +9,14 @@ import { getSql } from '@/src/db/client';
 import {
   LedgerError,
   addBalanceAssertion,
+  approveProposal,
   createAccount,
+  createRecurringRule,
+  importStatement,
+  setBudget,
+  setRecurringEnabled,
+  skipProposal,
+  updateProposal,
   parseUserAmount,
   recordTransaction,
   reverseTransaction,
@@ -165,5 +172,99 @@ export async function setHiddenAction(_: FormState, form: FormData): Promise<For
     const hidden = str(form, 'hidden') === 'true';
     const a = await updateAccount(getSql(), int(form, 'accountId'), { hidden });
     return hidden ? `Đã ẩn ${a.name}` : `Đã hiện lại ${a.name}`;
+  });
+}
+
+// ── Phase 2a: statement import, review inbox, budget, recurring ──────────────────────────────
+
+export async function importStatementAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const file = form.get('file');
+    if (!(file instanceof File) || file.size === 0) throw new LedgerError('invalid_input', 'chưa chọn file sao kê');
+    const r = await importStatement(getSql(), {
+      parserId: str(form, 'parser'),
+      accountId: int(form, 'accountId'),
+      fileName: file.name,
+      bytes: new Uint8Array(await file.arrayBuffer()),
+    });
+    const o = r.outcomes;
+    const parts = [
+      `${r.rowsTotal} dòng, ${r.rowsNew} dòng mới`,
+      o.auto_approved ? `${o.auto_approved} tự duyệt` : '',
+      o.transfer ? `${o.transfer} chuyển nội bộ` : '',
+      o.attached ? `${o.attached} ghép vào đề xuất có sẵn` : '',
+      o.rule + o.unmatched ? `${o.rule + o.unmatched} chờ duyệt` : '',
+      r.closing ? `số dư cuối kỳ ${r.closing.amount} ngày ${r.closing.onDate}` : 'sao kê không có số dư cuối kỳ',
+    ];
+    return `Đã nhập: ${parts.filter(Boolean).join(' · ')}`;
+  });
+}
+
+const counter = (form: FormData) => {
+  const v = str(form, 'counterAccountId');
+  return v ? { counterAccountId: int(form, 'counterAccountId') } : {};
+};
+
+export async function approveProposalAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const learn = str(form, 'learn') === 'on' ? { pattern: str(form, 'pattern') || undefined } : null;
+    const r = await approveProposal(getSql(), int(form, 'id'), {
+      ...counter(form),
+      description: str(form, 'description') || undefined,
+      learn,
+    });
+    const more = r.alsoApproved ? ` · quy tắc mới duyệt thêm ${r.alsoApproved} dòng` : r.ruleId ? ' · đã lưu quy tắc' : '';
+    return `Đã ghi #${r.transactionId}${more}`;
+  });
+}
+
+export async function updateProposalAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await updateProposal(getSql(), int(form, 'id'), { ...counter(form), description: str(form, 'description') || undefined });
+    return 'Đã lưu, vẫn chờ duyệt';
+  });
+}
+
+export async function skipProposalAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await skipProposal(getSql(), int(form, 'id'));
+    return 'Đã bỏ qua';
+  });
+}
+
+export async function setBudgetAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const month = `${str(form, 'month')}-01`;
+    if (!isIsoDate(month)) throw new LedgerError('invalid_input', 'tháng không hợp lệ');
+    await setBudget(getSql(), { accountId: int(form, 'accountId'), month, amount: parseUserAmount(str(form, 'amount') || '0') });
+    return 'Đã lưu hạn mức';
+  });
+}
+
+export async function createRecurringAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const freq = str(form, 'freq');
+    if (freq !== 'weekly' && freq !== 'monthly' && freq !== 'yearly') throw new LedgerError('invalid_input', 'chu kỳ không hợp lệ');
+    const amount = parseUserAmount(str(form, 'amount'));
+    const direction = str(form, 'direction') === 'in' ? 1 : -1;
+    await createRecurringRule(getSql(), {
+      name: str(form, 'name'),
+      accountId: int(form, 'accountId'),
+      counterAccountId: int(form, 'counterAccountId'),
+      amount: amount.abs().times(direction),
+      freq,
+      startOn: date(form, 'startOn'),
+      endOn: str(form, 'endOn') ? date(form, 'endOn') : null,
+      autoPost: str(form, 'autoPost') === 'on',
+    });
+    return 'Đã thêm khoản định kỳ';
+  });
+}
+
+export async function setRecurringEnabledAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const enabled = str(form, 'enabled') === 'true';
+    await setRecurringEnabled(getSql(), int(form, 'id'), enabled);
+    return enabled ? 'Đã bật lại' : 'Đã tắt';
   });
 }

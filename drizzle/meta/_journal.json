@@ -43,6 +43,13 @@
       "when": 1796269380369,
       "tag": "0005_account_edit",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796344677162,
+      "tag": "0006_2a_inbox",
+      "breakpoints": true
     }
   ]
 }
