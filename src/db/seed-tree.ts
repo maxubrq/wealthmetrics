@@ -140,6 +140,7 @@ export const PERSONAL: SeedBook = {
           leaf('MoMo', 'wallet', 'VND', 'MoMo'),
         ]),
         slot('Tiền gửi có kỳ hạn', 'deposit'),
+        slot('Phải thu lãi', 'receivable'),
         group('Đầu tư', 'investment', [
           leaf('Chứng khoán VN', 'investment'),
           leaf('Chứng khoán quốc tế', 'investment'),
@@ -186,6 +187,7 @@ export const PERSONAL: SeedBook = {
         leaf('Thu nhập khác', 'income'),
         leaf('Lãi/lỗ đầu tư đã thực hiện', 'income'),
         leaf('Lãi/lỗ tỷ giá đã thực hiện', 'income'),
+        leaf('Hoàn nhập dự phòng', 'income'),
       ],
     },
     {
@@ -195,6 +197,7 @@ export const PERSONAL: SeedBook = {
       children: [
         ...BUDGET_CATEGORIES.map((c) => leaf(c, 'expense')),
         leaf('Dự phòng nợ khó đòi', 'expense'),
+        group('Phí và thuế đầu tư', 'expense', [leaf('Phí giao dịch', 'expense'), leaf('Thuế bán chứng khoán', 'expense')]),
       ],
     },
     {
@@ -205,6 +208,7 @@ export const PERSONAL: SeedBook = {
         leaf(OPENING_EQUITY, 'equity'),
         leaf('Đánh giá lại tài sản', 'equity'),
         leaf('Chuyển đổi tiền tệ', 'equity'),
+        leaf('Trung gian mua bán tài sản', 'equity'),
       ],
     },
   ],

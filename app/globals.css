@@ -758,3 +758,71 @@ select {
 .budget-row--edit {
   grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 3fr);
 }
+
+/* ---------- Investments (Investments.dc.html) and the change block on the overview ---------- */
+
+/* Four figures in a row, hairline between them centred in the gutter. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  row-gap: 24px;
+}
+
+.figures__sep {
+  border-left: 1px solid var(--hairline);
+  padding-left: calc(var(--gutter) - 1px);
+  margin-left: calc(var(--gutter) / -2);
+}
+
+@media (max-width: 899px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A small outlined label next to a figure (percent change). */
+.tag {
+  font-size: var(--t-meta, 12px);
+  line-height: 16px;
+  border: 1px solid var(--ink-2);
+  color: var(--ink-2);
+  padding: 0 4px;
+}
+
+.alloc {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  margin-top: 24px;
+}
+
+.alloc__legend {
+  display: flex;
+  margin-top: 8px;
+}
+
+.alloc__legend > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.source {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Warning strip: only when there is something to do (SPEC "Dải cảnh báo"). */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.strip a {
+  color: var(--ink);
+}

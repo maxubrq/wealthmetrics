@@ -82,7 +82,7 @@ export function singleLines(ctx: InboxContext, ev: RawEvent, counterId: number |
   return lines;
 }
 
-interface ProposalInsert {
+export interface ProposalInsert {
   kind: ProposalKind;
   status?: ProposalStatus;
   bookId: number;
@@ -92,6 +92,7 @@ interface ProposalInsert {
   matchRuleId?: number | null;
   recurringRuleId?: number | null;
   dueOn?: string | null;
+  scheduleKey?: string | null;
   mergedInto?: number | null;
   hint?: string | null;
 }
@@ -99,9 +100,9 @@ interface ProposalInsert {
 export async function insertProposal(tx: Tx, p: ProposalInsert, rawEventIds: number[]): Promise<number> {
   const [row] = await tx<{ id: number }[]>`
     insert into wm_proposals (kind, status, book_id, occurred_on, description, postings, match_rule_id,
-                              recurring_rule_id, due_on, merged_into, hint, decided_at)
+                              recurring_rule_id, due_on, schedule_key, merged_into, hint, decided_at)
     values (${p.kind}, ${p.status ?? 'pending'}, ${p.bookId}, ${p.occurredOn}, ${p.description}, ${json(tx, p.lines)},
-            ${p.matchRuleId ?? null}, ${p.recurringRuleId ?? null}, ${p.dueOn ?? null}, ${p.mergedInto ?? null},
+            ${p.matchRuleId ?? null}, ${p.recurringRuleId ?? null}, ${p.dueOn ?? null}, ${p.scheduleKey ?? null}, ${p.mergedInto ?? null},
             ${p.hint ?? null}, ${p.status && p.status !== 'pending' ? new Date() : null})
     returning id`;
   if (!row) throw new Error('proposal insert returned nothing');

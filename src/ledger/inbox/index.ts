@@ -1,7 +1,8 @@
 /** Statement import and the review inbox (phase 2a). */
 export * from './external-id';
 export * from './import';
-export { feeAccountFor, type InboxContext, type Outcome } from './process';
+export { feeAccountFor, insertProposal, type InboxContext, type Outcome, type ProposalInsert } from './process';
+export { lockInbox } from './store';
 export * from './proposals';
 export * from './recurring';
 export * from './recurrence';

@@ -37,10 +37,10 @@ describe('roles, grants and row level security (CLAUDE.md rule 7)', () => {
     expect(await catalogProblems(db.admin)).toEqual([]);
   });
 
-  it('covers all fifteen wm_ tables', async () => {
+  it('covers all twenty-one wm_ tables', async () => {
     const [r] = await db.admin<{ n: number }[]>`
       select count(*)::int as n from pg_tables where schemaname = 'public' and tablename like 'wm\\_%'`;
-    expect(r?.n).toBe(15);
+    expect(r?.n).toBe(21);
   });
 
   it('flags a new wm_ table created without RLS, policy or grant', async () => {

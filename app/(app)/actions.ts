@@ -23,9 +23,26 @@ import {
   setManualRate,
   setOpeningBalance,
   updateAccount,
+  buy,
+  sell,
+  ensureInstrument,
+  setManualPrice,
+  setCostMethod,
+  revalue,
+  createDeposit,
+  closeDepositEarly,
+  createLoan,
+  collectLoan,
+  provisionLoan,
+  writeBackProvision,
+  writeOffLoan,
+  Decimal,
+  type InstrumentKind,
+  type Repayment,
 } from '@/src/ledger';
+import { runPriceUpdate } from '@/src/prices/run';
 import { requireAuth } from '@/src/lib/auth-server';
-import { isIsoDate } from '@/src/lib/dates';
+import { isIsoDate, todayVN } from '@/src/lib/dates';
 
 export interface FormState {
   error?: string;
@@ -267,5 +284,149 @@ export async function setRecurringEnabledAction(_: FormState, form: FormData): P
     const enabled = str(form, 'enabled') === 'true';
     await setRecurringEnabled(getSql(), int(form, 'id'), enabled);
     return enabled ? 'Đã bật lại' : 'Đã tắt';
+  });
+}
+
+// ── Phase 3a: investments, prices, deposits, loans ───────────────────────────────────────────
+
+const amount = (f: FormData, k: string) => parseUserAmount(str(f, k));
+const optionalAmount = (f: FormData, k: string) => (str(f, k) ? parseUserAmount(str(f, k)) : undefined);
+/** "6" or "6,5" (per cent a year) → 0.06 / 0.065. */
+const percent = (f: FormData, k: string) => {
+  const v = str(f, k);
+  return v ? parseUserAmount(v).div(100) : new Decimal(0);
+};
+const KINDS: InstrumentKind[] = ['stock', 'etf', 'fund', 'bond', 'crypto', 'metal', 'other'];
+
+export async function tradeAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const sql = getSql();
+    const code = str(form, 'commodity').toUpperCase();
+    const kind = str(form, 'kind') as InstrumentKind;
+    if (str(form, 'name') && KINDS.includes(kind)) {
+      await ensureInstrument(sql, { code, name: str(form, 'name'), kind, quote: str(form, 'quote') || 'VND' });
+    }
+    const cashField = str(form, 'cashAccountId');
+    const opening = /^opening:([A-Z]{3})$/.exec(cashField)?.[1];
+    const common = {
+      accountId: int(form, 'accountId'),
+      cashAccountId: opening ? 0 : int(form, 'cashAccountId'),
+      commodity: code,
+      quantity: amount(form, 'quantity'),
+      price: amount(form, 'price'),
+      fee: optionalAmount(form, 'fee'),
+      occurredOn: date(form, 'occurredOn'),
+      key: str(form, 'key') || undefined,
+    };
+    if (str(form, 'side') === 'sell') {
+      if (opening) throw new LedgerError('invalid_input', 'bán phải chọn tài khoản tiền nhận');
+      const r = await sell(sql, { ...common, tax: optionalAmount(form, 'tax') });
+      return `Đã bán (#${r.transactionId}) · giá vốn ${r.costReleased.toFixed()} · lãi/lỗ đã thực hiện ${r.realised.toFixed()}`;
+    }
+    const r = await buy(sql, opening ? { ...common, cashAccountId: { opening } } : common);
+    return `Đã mua (#${r.transactionId})`;
+  });
+}
+
+export async function manualPriceAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await setManualPrice(getSql(), { commodity: str(form, 'commodity'), onDate: date(form, 'onDate'), price: amount(form, 'price') });
+    return 'Đã lưu giá';
+  });
+}
+
+export async function costMethodAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const m = str(form, 'method') === 'fifo' ? 'fifo' : 'avg';
+    await setCostMethod(getSql(), int(form, 'accountId'), m);
+    return m === 'fifo' ? 'Đã chuyển sang FIFO' : 'Đã chuyển sang bình quân';
+  });
+}
+
+export async function revalueAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const r = await revalue(getSql(), { accountId: int(form, 'accountId'), value: amount(form, 'value'), onDate: date(form, 'onDate'), note: str(form, 'note') });
+    return r ? `Đã đánh giá lại (#${r.transactionId})` : 'Giá trị không đổi, không ghi gì';
+  });
+}
+
+export async function updatePricesAction(_state: FormState, _form: FormData): Promise<FormState> {
+  return run(async () => {
+    const r = await runPriceUpdate(getSql(), { today: todayVN(), force: true, alphaVantageKey: process.env.ALPHA_VANTAGE_KEY });
+    const bad = r.items.filter((i) => !i.ok);
+    return `Tỷ giá: ${r.fx.provider ?? `lỗi (${r.fx.error ?? ''})`} · ${r.items.filter((i) => i.ok).length} mã có giá${bad.length ? ` · ${bad.length} mã giữ giá cũ: ${bad.map((b) => b.commodity).join(', ')}` : ''}`;
+  });
+}
+
+export async function createDepositAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const from = str(form, 'from');
+    const months = str(form, 'termMonths');
+    const r = await createDeposit(getSql(), {
+      name: str(form, 'name'),
+      institution: str(form, 'institution') || null,
+      currency: str(form, 'currency') || 'VND',
+      principal: amount(form, 'principal'),
+      rate: percent(form, 'rate'),
+      earlyRate: percent(form, 'earlyRate'),
+      openedOn: date(form, 'openedOn'),
+      ...(months ? { termMonths: int(form, 'termMonths') } : { maturesOn: date(form, 'maturesOn') }),
+      interestMode: str(form, 'interestMode') === 'periodic' ? 'periodic' : 'at_maturity',
+      periodMonths: str(form, 'periodMonths') ? int(form, 'periodMonths') : null,
+      rollover: (['principal', 'principal_interest'] as const).find((x) => x === str(form, 'rollover')) ?? 'none',
+      payoutAccountId: int(form, 'payoutAccountId'),
+      funding: from === 'opening' ? 'opening' : { accountId: Number.parseInt(from, 10) },
+    });
+    return `Đã mở sổ (#${r.transactionId})`;
+  });
+}
+
+export async function closeDepositEarlyAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const r = await closeDepositEarly(getSql(), { depositId: int(form, 'depositId'), onDate: date(form, 'onDate'), received: amount(form, 'received') });
+    return `Đã tất toán trước hạn (#${r.transactionId})`;
+  });
+}
+
+export async function createLoanAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const from = str(form, 'from');
+    const repayment = (['bullet', 'equal_principal', 'annuity'] as Repayment[]).find((x) => x === str(form, 'repayment')) ?? 'bullet';
+    const r = await createLoan(getSql(), {
+      counterparty: str(form, 'counterparty'),
+      currency: str(form, 'currency') || 'VND',
+      principal: amount(form, 'principal'),
+      rate: percent(form, 'rate'),
+      disbursedOn: date(form, 'disbursedOn'),
+      repayment,
+      count: str(form, 'count') ? int(form, 'count') : 1,
+      periodMonths: int(form, 'periodMonths'),
+      collateral: str(form, 'collateral') || null,
+      note: str(form, 'note') || null,
+      from: from === 'opening' ? 'opening' : { accountId: Number.parseInt(from, 10) },
+    });
+    return `Đã ghi khoản cho vay (#${r.transactionId})`;
+  });
+}
+
+export async function loanAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const sql = getSql();
+    const loanId = int(form, 'loanId');
+    const onDate = date(form, 'onDate');
+    switch (str(form, 'op')) {
+      case 'collect': {
+        const r = await collectLoan(sql, { loanId, cashAccountId: int(form, 'cashAccountId'), onDate, principal: optionalAmount(form, 'principal') ?? new Decimal(0), interest: optionalAmount(form, 'interest') });
+        return r.closed ? `Đã ghi (#${r.transactionId}); khoản vay đã trả xong` : `Đã ghi (#${r.transactionId})`;
+      }
+      case 'provision':
+        return `Đã trích dự phòng (#${(await provisionLoan(sql, { loanId, onDate, amount: amount(form, 'amount') })).transactionId})`;
+      case 'writeback':
+        return `Đã hoàn nhập (#${(await writeBackProvision(sql, { loanId, onDate, amount: amount(form, 'amount') })).transactionId})`;
+      case 'writeoff':
+        return `Đã xoá nợ (#${(await writeOffLoan(sql, { loanId, onDate })).transactionId})`;
+      default:
+        throw new LedgerError('invalid_input', 'thao tác không hợp lệ');
+    }
   });
 }

@@ -69,7 +69,9 @@ export const accountSubtype = pgEnum('wm_account_subtype', [
   'other',
 ]);
 export const txnStatus = pgEnum('wm_txn_status', ['draft', 'posted']);
-export const priceSource = pgEnum('wm_price_source', ['manual', 'provider']);
+export const priceSource = pgEnum('wm_price_source', ['manual', 'provider', 'trade']);
+export const costMethod = pgEnum('wm_cost_method', ['avg', 'fifo']);
+export const dayCount = pgEnum('wm_day_count', ['act365', 'act360', 'actact', '30_360']);
 
 export const commodities = pgTable('wm_commodities', {
   code: text('code').primaryKey(),
@@ -83,6 +85,15 @@ export const commodities = pgTable('wm_commodities', {
   issuedOn: date('issued_on'),
   maturesOn: date('matures_on'),
   issuer: text('issuer'),
+  /** Day-count convention of a bond's coupon accrual (phase 3a). */
+  dayCount: dayCount('day_count'),
+  /** Currency the price is quoted in: FPT in VND, AAPL in USD. Null for fiat. */
+  quote: text('quote').references((): AnyPgColumn => commodities.code),
+  /** Display unit: cp, ccq, lượng, chỉ, coin. */
+  unit: text('unit'),
+  /** Price adapter id (vn-stock, fund-nav, gold, crypto, intl-stock) and the symbol it knows. */
+  priceProvider: text('price_provider'),
+  providerSymbol: text('provider_symbol'),
   createdAt: createdAt(),
 });
 
@@ -116,6 +127,8 @@ export const accounts = pgTable(
     isPlaceholder: boolean('is_placeholder').notNull().default(false),
     hidden: boolean('hidden').notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
+    /** Investment accounts: how a sale picks its cost (phase 3a). Null means avg. */
+    costMethod: costMethod('cost_method'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -247,7 +260,7 @@ export const auditLog = pgTable(
 // ── Phase 2a: statement import, review inbox, rules, budgets, recurring ─────────────────────────
 
 export const matchKind = pgEnum('wm_match_kind', ['contains', 'regex']);
-export const proposalKind = pgEnum('wm_proposal_kind', ['single', 'transfer', 'recurring']);
+export const proposalKind = pgEnum('wm_proposal_kind', ['single', 'transfer', 'recurring', 'schedule']);
 export const proposalStatus = pgEnum('wm_proposal_status', ['pending', 'approved', 'skipped', 'merged']);
 export const recurFreq = pgEnum('wm_recur_freq', ['weekly', 'monthly', 'yearly']);
 
@@ -381,6 +394,8 @@ export const proposals = pgTable(
     matchRuleId: ref('match_rule_id').references(() => matchRules.id),
     recurringRuleId: ref('recurring_rule_id').references(() => recurringRules.id),
     dueOn: date('due_on'),
+    /** Scheduled event (interest date, maturity, loan instalment): 'deposit:12:maturity:2027-05-15'. */
+    scheduleKey: text('schedule_key'),
     transactionId: ref('transaction_id').references(() => transactions.id),
     mergedInto: ref('merged_into').references((): AnyPgColumn => proposals.id),
     /** Something the reviewer should know, e.g. "có thể là nửa kia của bút toán #12". */
@@ -390,6 +405,7 @@ export const proposals = pgTable(
   },
   (t) => [
     unique('wm_proposals_recurring_due_key').on(t.recurringRuleId, t.dueOn),
+    unique('wm_proposals_schedule_key').on(t.scheduleKey),
     index('wm_proposals_status_idx').on(t.status, t.occurredOn),
     check('wm_proposals_approved_chk', sql`(${t.status} = 'approved') = (${t.transactionId} is not null)`),
     check('wm_proposals_merged_chk', sql`(${t.status} = 'merged') = (${t.mergedInto} is not null)`),
@@ -436,5 +452,179 @@ export const budgets = pgTable(
     unique('wm_budgets_account_month_key').on(t.accountId, t.month),
     check('wm_budgets_month_chk', sql`extract(day from ${t.month}) = 1`),
     check('wm_budgets_amount_chk', sql`${t.amount} >= 0`),
+  ],
+);
+
+// ── Phase 3a: prices log, lots, term deposits, lending ──
+
+export const interestMode = pgEnum('wm_interest_mode', ['at_maturity', 'periodic']);
+export const rollover = pgEnum('wm_rollover', ['none', 'principal', 'principal_interest']);
+export const depositClose = pgEnum('wm_deposit_close', ['matured', 'rolled', 'early']);
+export const repayment = pgEnum('wm_repayment', ['bullet', 'equal_principal', 'annuity', 'custom']);
+
+/** One run of a price adapter (append-only): feeds the stale-price warnings and the sources table. */
+export const priceFetches = pgTable(
+  'wm_price_fetches',
+  {
+    id: id(),
+    provider: text('provider').notNull(),
+    commodity: text('commodity').references(() => commodities.code),
+    ok: boolean('ok').notNull(),
+    rows: integer('rows').notNull().default(0),
+    error: text('error'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('wm_price_fetches_provider_idx').on(t.provider, t.at)],
+);
+
+/** A purchase lot (append-only). What is left = quantity − disposals of live (unreversed) sales. */
+export const lots = pgTable(
+  'wm_lots',
+  {
+    id: id(),
+    accountId: ref('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    commodity: text('commodity')
+      .notNull()
+      .references(() => commodities.code),
+    acquiredOn: date('acquired_on').notNull(),
+    quantity: money('quantity').notNull(),
+    /** Cost per unit including the purchase fee, in cost_commodity. */
+    unitCost: money('unit_cost').notNull(),
+    /** Trade price per unit before fees. */
+    tradePrice: money('trade_price').notNull(),
+    costCommodity: text('cost_commodity')
+      .notNull()
+      .references(() => commodities.code),
+    /** Total cost of the lot (quantity × unit_cost, exact as booked). */
+    cost: money('cost').notNull(),
+    transactionId: ref('transaction_id')
+      .notNull()
+      .references(() => transactions.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('wm_lots_account_idx').on(t.accountId, t.commodity, t.acquiredOn),
+    check('wm_lots_quantity_chk', sql`${t.quantity} > 0`),
+    check('wm_lots_cost_chk', sql`${t.cost} >= 0 and ${t.unitCost} >= 0 and ${t.tradePrice} >= 0`),
+  ],
+);
+
+/** The part of a lot a sale took (append-only). */
+export const lotDisposals = pgTable(
+  'wm_lot_disposals',
+  {
+    id: id(),
+    lotId: ref('lot_id')
+      .notNull()
+      .references(() => lots.id),
+    transactionId: ref('transaction_id')
+      .notNull()
+      .references(() => transactions.id),
+    quantity: money('quantity').notNull(),
+    cost: money('cost').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('wm_lot_disposals_lot_idx').on(t.lotId),
+    check('wm_lot_disposals_quantity_chk', sql`${t.quantity} > 0 and ${t.cost} >= 0`),
+  ],
+);
+
+/** Terms of one term-deposit period. Rolling over starts a new row linked by previous_id. */
+export const deposits = pgTable(
+  'wm_deposits',
+  {
+    id: id(),
+    accountId: ref('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    receivableAccountId: ref('receivable_account_id')
+      .notNull()
+      .references(() => accounts.id),
+    /** Where interest and principal are paid out. */
+    payoutAccountId: ref('payout_account_id')
+      .notNull()
+      .references(() => accounts.id),
+    principal: money('principal').notNull(),
+    currency: text('currency')
+      .notNull()
+      .references(() => commodities.code),
+    /** Annual rate as a fraction: 0.06 for 6 %/năm. */
+    rate: numeric('rate', { precision: 12, scale: 8 }).notNull(),
+    dayCount: dayCount('day_count').notNull().default('act365'),
+    openedOn: date('opened_on').notNull(),
+    maturesOn: date('matures_on').notNull(),
+    interestMode: interestMode('interest_mode').notNull().default('at_maturity'),
+    periodMonths: smallint('period_months'),
+    rollover: rollover('rollover').notNull().default('none'),
+    /** Non-term rate paid when closed early, a fraction. */
+    earlyRate: numeric('early_rate', { precision: 12, scale: 8 }).notNull().default('0'),
+    previousId: ref('previous_id').references((): AnyPgColumn => deposits.id),
+    closedOn: date('closed_on'),
+    closeKind: depositClose('close_kind'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('wm_deposits_account_idx').on(t.accountId),
+    check('wm_deposits_principal_chk', sql`${t.principal} > 0`),
+    check('wm_deposits_rate_chk', sql`${t.rate} >= 0 and ${t.earlyRate} >= 0`),
+    check('wm_deposits_dates_chk', sql`${t.maturesOn} > ${t.openedOn}`),
+    check(
+      'wm_deposits_period_chk',
+      sql`(${t.interestMode} = 'periodic') = (${t.periodMonths} is not null and ${t.periodMonths} > 0)`,
+    ),
+    check('wm_deposits_close_chk', sql`(${t.closedOn} is null) = (${t.closeKind} is null)`),
+  ],
+);
+
+/** Terms of money lent to someone; the account is the borrower's leaf under Tài sản:Cho vay. */
+export const loans = pgTable(
+  'wm_loans',
+  {
+    id: id(),
+    accountId: ref('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    counterparty: text('counterparty').notNull(),
+    principal: money('principal').notNull(),
+    currency: text('currency')
+      .notNull()
+      .references(() => commodities.code),
+    rate: numeric('rate', { precision: 12, scale: 8 }).notNull().default('0'),
+    dayCount: dayCount('day_count').notNull().default('act365'),
+    disbursedOn: date('disbursed_on').notNull(),
+    repayment: repayment('repayment').notNull(),
+    collateral: text('collateral'),
+    note: text('note'),
+    attachments: text('attachments').array().notNull().default(sql`'{}'::text[]`),
+    closedOn: date('closed_on'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wm_loans_account_key').on(t.accountId),
+    check('wm_loans_principal_chk', sql`${t.principal} > 0 and ${t.rate} >= 0`),
+  ],
+);
+
+/** Repayment schedule (append-only); a reschedule writes a new version. */
+export const loanInstallments = pgTable(
+  'wm_loan_installments',
+  {
+    id: id(),
+    loanId: ref('loan_id')
+      .notNull()
+      .references(() => loans.id),
+    version: smallint('version').notNull(),
+    seq: smallint('seq').notNull(),
+    dueOn: date('due_on').notNull(),
+    principal: money('principal').notNull(),
+    interest: money('interest').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('wm_loan_installments_key').on(t.loanId, t.version, t.seq),
+    check('wm_loan_installments_amount_chk', sql`${t.principal} >= 0 and ${t.interest} >= 0`),
   ],
 );

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { Fragment, Suspense } from 'react';
 import { addAssertionAction, createAccountAction, setHiddenAction, setOpeningAction, updateAccountAction } from '../actions';
+import { DepositsLoans } from './DepositsLoans';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
 import { Frame, FrameSkeleton, TopBar } from '@/src/components/Shell';
@@ -251,6 +252,13 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
               />
             </section>
           ))}
+          {view !== 'business' ? (
+            <DepositsLoans
+              sql={sql}
+              asOf={asOf}
+              cashAccounts={accounts.filter((a) => !a.isPlaceholder && !a.hidden && a.type === 'asset' && a.currency !== null && ['bank', 'cash', 'wallet'].includes(a.subtype) && books.find((b) => b.id === a.bookId)?.code === 'personal')}
+            />
+          ) : null}
         </div>
 
         <aside className="col-9-12 block block--side" style={{ alignSelf: 'start' }}>

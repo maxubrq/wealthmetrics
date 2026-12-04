@@ -69,7 +69,7 @@ describe('seed: two books and the sample account tree from SPEC', () => {
     }
 
     const expense = all.filter((a) => code(a.bookId) === 'personal' && a.path.startsWith('Chi phí:')).map((a) => a.name);
-    expect(expense).toEqual([...BUDGET_CATEGORIES, 'Dự phòng nợ khó đòi']);
+    expect(expense).toEqual([...BUDGET_CATEGORIES, 'Dự phòng nợ khó đòi', 'Phí và thuế đầu tư', 'Phí giao dịch', 'Thuế bán chứng khoán']);
   });
 
   it('is idempotent', async () => {

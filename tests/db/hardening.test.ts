@@ -130,7 +130,11 @@ describe('wm_app cannot change or remove what is recorded', () => {
 
   it('cannot write reference data', async () => {
     await refused([
-      `insert into wm_commodities (code, name, kind, decimals) values ('EVIL', 'x', 'other', 0)`,
+      // wm_app creates instruments (phase 3a) but cannot change what an existing one is.
+      `update wm_commodities set decimals = 4 where code = 'VND'`,
+      `update wm_commodities set kind = 'stock' where code = 'USD'`,
+      `update wm_commodities set coupon_rate = 1`,
+      `delete from wm_commodities where code = 'USD'`,
       `update wm_books set name = 'x'`,
       `update wm_accounts set is_placeholder = true`,
     ]);

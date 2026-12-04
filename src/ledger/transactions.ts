@@ -13,6 +13,9 @@ export interface PostingInput {
   amount: Decimal | string;
   commodity: string;
   memo?: string | null;
+  /** Purchase cost of the line (investments): total, in costCommodity. Both or neither. */
+  costAmount?: Decimal | string | null;
+  costCommodity?: string | null;
 }
 
 export interface TransactionInput {
@@ -43,6 +46,8 @@ interface NormalPosting {
   amount: Decimal;
   commodity: string;
   memo: string | null;
+  costAmount: string | null;
+  costCommodity: string | null;
 }
 
 function normalise(input: TransactionInput): NormalPosting[] {
@@ -56,7 +61,9 @@ function normalise(input: TransactionInput): NormalPosting[] {
     toDb(amount);
     if (amount.isZero()) throw new LedgerError('invalid_input', `dòng ${i + 1}: số tiền bằng 0`);
     if (!p.commodity) throw new LedgerError('invalid_input', `dòng ${i + 1}: thiếu loại tiền`);
-    return { accountId: p.accountId, amount, commodity: p.commodity, memo: p.memo?.trim() || null };
+    const cost = p.costAmount === undefined || p.costAmount === null ? null : toDb(typeof p.costAmount === 'string' ? dec(p.costAmount) : p.costAmount);
+    if ((cost === null) !== !p.costCommodity) throw new LedgerError('invalid_input', `dòng ${i + 1}: giá vốn cần cả số tiền và loại tiền`);
+    return { accountId: p.accountId, amount, commodity: p.commodity, memo: p.memo?.trim() || null, costAmount: cost, costCommodity: p.costCommodity || null };
   });
 }
 
@@ -134,8 +141,10 @@ async function insertPostings(tx: Tx, transactionId: number, postings: NormalPos
     amount: toDb(p.amount),
     commodity: p.commodity,
     memo: p.memo,
+    cost_amount: p.costAmount,
+    cost_commodity: p.costCommodity,
   }));
-  await tx`insert into wm_postings ${tx(rows, 'transaction_id', 'line_no', 'account_id', 'amount', 'commodity', 'memo')}`;
+  await tx`insert into wm_postings ${tx(rows, 'transaction_id', 'line_no', 'account_id', 'amount', 'commodity', 'memo', 'cost_amount', 'cost_commodity')}`;
 }
 
 /** Run `fn` in its own database transaction and translate invariant violations (raised at COMMIT). */

@@ -65,7 +65,8 @@ Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán
 - Tài sản
     - Tiền: Tiền mặt VND · Tiền mặt USD · Techcombank · VIB (VND, USD) · LeoBank · MoMo (mỗi tài khoản thật là một lá)
     - Tiền gửi có kỳ hạn: mỗi sổ một lá
-    - Đầu tư: Chứng khoán VN · Chứng khoán quốc tế · ETF/quỹ index · Quỹ mở · Trái phiếu · Crypto · Vàng
+    - Phải thu lãi: mỗi sổ tiết kiệm, mỗi trái phiếu một lá (tạo tự động, giữ lãi dồn tích đã ghi sổ)
+    - Đầu tư: Chứng khoán VN · Chứng khoán quốc tế · ETF/quỹ index · Quỹ mở · Trái phiếu · Crypto · Vàng (thêm lá cùng cấp cho từng công ty chứng khoán nếu cần)
     - Bất động sản · Xe · Tài sản khác
     - Cổ phần, ESOP
     - Cho vay: mỗi người vay một lá; Cho vay:Dự phòng (giảm trừ)
@@ -75,12 +76,13 @@ Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán
     - Vay: mua nhà · mua xe · margin · vay cá nhân
 - Thu nhập
     - Rút từ Kinh doanh · Cổ tức · Lãi tiền gửi · Lãi cho vay · Lãi trái phiếu · Cho thuê · Lương · Thu nhập khác
-    - Lãi/lỗ đầu tư đã thực hiện · Lãi/lỗ tỷ giá đã thực hiện
-- Chi phí: theo 10 hạng mục ngân sách; Dự phòng nợ khó đòi
+    - Lãi/lỗ đầu tư đã thực hiện · Lãi/lỗ tỷ giá đã thực hiện · Hoàn nhập dự phòng
+- Chi phí: theo 10 hạng mục ngân sách; ngoài ngân sách: Dự phòng nợ khó đòi · Phí và thuế đầu tư (Phí giao dịch · Thuế bán chứng khoán)
 - Vốn chủ
     - Số dư đầu kỳ (dùng một lần khi khởi tạo)
     - Đánh giá lại tài sản (lãi/lỗ chưa thực hiện của tài sản nhập tay)
     - Chuyển đổi tiền tệ (tài khoản trung gian)
+    - Trung gian mua bán tài sản (để mỗi loại hàng tự cân khi mua/bán; số dư = các vị thế đang mở theo giá vốn)
 
 Hợp nhất: cặp "Vốn chủ:Rút về Cá nhân" (Kinh doanh) và "Thu nhập:Rút từ Kinh doanh" (Cá nhân) triệt tiêu nhau, tiền không bị đếm hai lần.
 
@@ -91,21 +93,25 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | Bảng | Giữ gì | Cột chính |
 | --- | --- | --- |
 | `books` | Sổ Cá nhân, Kinh doanh | name, base_currency |
-| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on |
+| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg) |
 | `transactions` | Phần đầu bút toán | book_id, occurred_on, recorded_at, status (draft/posted), description, payee, source, idempotency_key, reverses_id |
 | `postings` | Các dòng của bút toán | transaction_id, account_id, amount `numeric(28,8)`, commodity, cost_amount + cost_commodity (khi mua tài sản), lot_id, category_id, memo |
-| `commodities` | VND, USD, mã CK, ccq, trái phiếu, coin, vàng | code, kind (fiat/stock/etf/fund/bond/crypto/metal/other), decimals; với bond thêm face_value, coupon_rate, coupon_freq, issued_on, matures_on, issuer |
-| `prices` | Giá và tỷ giá theo ngày | commodity, quote, on_date, price, source (manual/provider), fetched_at |
-| `lots` | Lô mua đầu tư | account_id, commodity, acquired_on, quantity, unit_cost, remaining |
-| `loans` | Điều khoản cho vay | account_id, counterparty, principal, rate, schedule, due_on, collateral, note, attachments |
+| `commodities` | VND, USD, mã CK, ccq, trái phiếu, coin, vàng | code, kind (fiat/stock/etf/fund/bond/crypto/metal/other), decimals, quote (đồng yết giá; trống với fiat), unit, price_provider + provider_symbol; với bond thêm face_value, coupon_rate, coupon_freq, issued_on, matures_on, issuer, day_count |
+| `prices` | Giá và tỷ giá theo ngày | commodity, quote, on_date, price, source (manual/provider/trade), fetched_at. Cùng ngày: manual > provider > trade |
+| `price_fetches` | Nhật ký adapter giá (chỉ ghi thêm) | provider, commodity, ok, rows, error, at |
+| `lots` | Lô mua đầu tư (chỉ ghi thêm) | account_id, commodity, acquired_on, quantity, unit_cost (gồm phí mua), trade_price, cost_commodity, transaction_id |
+| `lot_disposals` | Phần lô đã bán (chỉ ghi thêm) | lot_id, transaction_id, quantity, cost. Phần còn lại của lô = quantity − tổng đã bán (không tính bút toán đã đảo); không lưu cột remaining |
+| `deposits` | Điều khoản sổ tiết kiệm | account_id, receivable_account_id, payout_account_id, principal, currency, rate, day_count, opened_on, matures_on, interest_mode (at_maturity/periodic), period_months, rollover (none/principal/principal_interest), early_rate, previous_id, closed_on, close_kind |
+| `loans` | Điều khoản cho vay | account_id, counterparty, principal, currency, rate, day_count, disbursed_on, repayment (bullet/equal_principal/annuity/custom), collateral, note, attachments, closed_on |
+| `loan_installments` | Lịch trả (chỉ ghi thêm) | loan_id, version, seq, due_on, principal, interest; lập lại lịch = version mới, version lớn nhất là lịch đang dùng |
 | `balance_assertions` | Số dư theo sao kê | account_id, on_date, amount, commodity |
 | `budgets` | Ngân sách | account_id (một trong 10 tài khoản Chi phí của sổ Cá nhân), month, limit, currency. Hạng mục chính là tài khoản chi phí, không có bảng `categories` riêng |
 | `recurring_rules` | Khoản định kỳ | name, account_id (tài khoản trả/nhận), counter_account_id, amount (có dấu, phía account_id), commodity, freq (weekly/monthly/yearly), interval, start_on, end_on, next_on, auto_post, enabled. Mẫu hai dòng; khoản nhiều dòng (gốc + lãi) để sau |
 | `goals` | Mục tiêu | metric (net_take_home, net_worth, savings_rate…), target, currency, period |
-| `tax_rules` | Thuế suất có hiệu lực theo ngày | jurisdiction, activity, rate_vat, rate_pit, threshold, effective_from, effective_to |
+| `tax_rules` | Thuế có hiệu lực theo ngày, theo dải doanh thu năm | jurisdiction, activity, revenue_min, revenue_max (VND/năm), pit_method (exempt/revenue_pct/profit), rate_pit, vat_treatment (exempt/zero/pct), rate_vat, filing_period (quarter/month), settlement_deadline, legal_basis, effective_from, effective_to |
 | `imports` | Nhật ký mỗi lần tải file (chỉ ghi thêm) | source, account_id, file_name, file_sha256, period_from/to, closing_balance, rows_total, rows_new |
 | `raw_events` | Hộp thư tích hợp (chỉ ghi thêm) | import_id, source, external_id, account_id, occurred_on, amount (có dấu, phía tài khoản, đã gồm phí), commodity, description, fee, balance_after, pair_with (null = mọi tài khoản · 'none' = không bao giờ ghép · 'institution:X' = chỉ tài khoản ở X), payload jsonb, received_at |
-| `proposals` | Đề xuất trong Hộp duyệt | kind (single/transfer/recurring), status (pending/approved/skipped/merged), book_id, occurred_on, description, postings jsonb (mỗi dòng có role event/fee/counter/clearing), match_rule_id, recurring_rule_id + due_on (unique), transaction_id khi đã duyệt, merged_into, hint. Đã quyết thì không đổi nữa |
+| `proposals` | Đề xuất trong Hộp duyệt | kind (single/transfer/recurring/schedule; schedule = kỳ trả lãi, đáo hạn, kỳ thu nợ, khoá `schedule_key` unique), status (pending/approved/skipped/merged), book_id, occurred_on, description, postings jsonb (mỗi dòng có role event/fee/counter/clearing), match_rule_id, recurring_rule_id + due_on (unique), transaction_id khi đã duyệt, merged_into, hint. Đã quyết thì không đổi nữa |
 | `proposal_events` | Dòng sao kê nào đứng sau đề xuất nào | proposal_id, raw_event_id, active; mỗi dòng sao kê thuộc tối đa một đề xuất còn hiệu lực |
 | `match_rules` | Quy tắc tự gán | pattern, kind (contains: không dấu, không phân biệt hoa thường, bỏ qua dấu câu; regex: trên chữ không dấu), phạm vi (source, account_id, sign), counter_account_id, priority (nhỏ chạy trước, hoà thì quy tắc cũ hơn), auto_approve, enabled |
 | `audit_log` | Ai đổi gì, lúc nào | table, row_id, action, before, after, at |
@@ -126,7 +132,7 @@ Cron Vercel chạy hằng ngày ghi tỷ giá USD/VND vào `prices`; sửa tay �
 | Loại | Lấy ở đâu | Dùng để |
 | --- | --- | --- |
 | Tỷ giá giao dịch thật | Chính giao dịch đổi tiền trên sao kê | Ghi sổ, lãi/lỗ tỷ giá đã thực hiện |
-| Tỷ giá tham chiếu hằng ngày | Tỷ giá công bố của Vietcombank; dự phòng là một API quốc tế có VND | Quy đổi khi xem, đánh giá lại số dư ngoại tệ |
+| Tỷ giá tham chiếu hằng ngày | Vietcombank, giá **mua chuyển khoản** (số VND thật nhận được khi bán USD); dự phòng là một API quốc tế có VND | Quy đổi khi xem, đánh giá lại số dư ngoại tệ |
 | Tỷ giá lúc xuất báo cáo | Tham chiếu mới nhất tại ngày xuất, ghi rõ trên báo cáo | Báo cáo hai đồng VND và USD |
 
 Đổi tiền ghi qua "Vốn chủ:Chuyển đổi tiền tệ" để mỗi loại tiền tự cân bằng (ví dụ tỷ giá giả định):
@@ -149,15 +155,40 @@ Mỗi loại tài sản có adapter giá và chu kỳ riêng, mặc định **h�
 
 | Loại | Nguồn tự động | Ghi chú |
 | --- | --- | --- |
-| Crypto | API giá công khai (ví dụ CoinGecko) | |
-| Chứng khoán quốc tế | API giá cổ phiếu | |
-| Chứng khoán VN, ETF niêm yết | Nguồn công khai không chính thức | Có thể hỏng; giữ giá cũ khi lỗi |
-| Quỹ mở | NAV/ccq công ty quỹ công bố | Ghi phí mua, phí bán theo thời gian nắm giữ |
-| Trái phiếu | Không niêm yết: mệnh giá/giá mua + lãi dồn tích; có giá giao dịch thì dùng | Lãi dồn tích hằng ngày vào "Phải thu lãi", là thu nhập |
-| Vàng | Bảng giá SJC/PNJ | |
+| Tỷ giá USD/VND | Vietcombank (mua chuyển khoản); dự phòng open.er-api.com | Hằng ngày |
+| Crypto | CoinGecko | Giá USD |
+| Chứng khoán quốc tế | Yahoo (chart, không chính thức), dự phòng Stooq; Alpha Vantage nếu có `ALPHA_VANTAGE_KEY` | Giá USD |
+| Chứng khoán VN, ETF niêm yết | VPS, dự phòng VNDirect rồi TCBS (đều không chính thức) | Có thể hỏng; giữ giá cũ khi lỗi |
+| Quỹ mở | NAV/ccq qua Fmarket (không chính thức) | Ghi phí mua, phí bán theo thời gian nắm giữ |
+| Trái phiếu | Không niêm yết: giá giao dịch gần nhất, không có thì giá vốn | Lãi dồn tích vào "Phải thu lãi", là thu nhập |
+| Vàng | SJC, dự phòng PNJ (có cả vàng miếng SJC), **giá mua vào** | Giá theo lượng; mã có `unit` = chỉ thì theo chỉ |
 | BĐS, xe, cổ phần riêng | Nhập tay | Đánh giá lại khi muốn; xe có thể khấu hao đều |
 
-Giá đổi không tạo bút toán; giá trị = số lượng × giá mới nhất, tính lúc xem. Chỉ tài sản nhập tay ghi bút toán đánh giá lại vào "Vốn chủ:Đánh giá lại tài sản". Trái phiếu sinh sẵn khoản định kỳ cho mỗi kỳ trả lãi và ngày đáo hạn.
+Nguồn được chọn theo `price_provider` của từng mã (vn-stock, intl-stock, fund, gold, crypto; trống = chỉ nhập tay; trái phiếu mặc định trống), `provider_symbol` là mã bên nguồn (mặc định chính mã đó; crypto là id CoinGecko như `bitcoin`). Mỗi nhóm thử lần lượt các nguồn trong bảng, nguồn đầu tiên trả giá hợp lệ thì dừng. Adapter chỉ chạy trong cron (`/api/cron/prices`, hằng ngày, `CRON_SECRET`) hoặc khi bấm "Cập nhật giá"; trang chỉ đọc database nên nguồn lỗi không làm hỏng trang. Tỷ giá lấy mỗi ngày; loại "hằng tuần" chạy khi lần thành công gần nhất đã quá 7 ngày, nên lần lỗi được thử lại hôm sau. Mỗi lần chạy ghi một dòng `price_fetches`. Không có giá cho một ngày thì dùng giá gần nhất trước đó và gắn cờ **giá cũ**; dải cảnh báo hiện "giá cũ n ngày" khi tỷ giá cũ quá 3 ngày, giá khác cũ quá 10 ngày. Không có giá nào thì dùng giá `trade` (giá khớp của chính lệnh mua/bán) rồi đến giá vốn bình quân.
+
+Giá đổi không tạo bút toán; giá trị = số lượng × giá mới nhất, tính lúc xem. Giá của mỗi loại hàng yết bằng đồng `quote` của nó (FPT bằng VND, AAPL bằng USD); quy ra đồng báo cáo qua tỷ giá, nên AAPL → USD → VND. Chỉ tài sản nhập tay ghi bút toán đánh giá lại vào "Vốn chủ:Đánh giá lại tài sản" (nguồn `revaluation`).
+
+**Mua và bán.** Mỗi lần mua tạo một lô; phí mua tính vào giá vốn. Vị thế có từ trước ngày bắt đầu sổ ghi như một lệnh mua theo ngày và giá vốn gốc, tiền đối ứng là Vốn chủ:Số dư đầu kỳ thay cho tài khoản tiền (tính là *để dành*, như số dư đầu kỳ). Bút toán đi qua "Vốn chủ:Trung gian mua bán tài sản" để mỗi loại hàng tự cân (ví dụ mua 1.000 FPT giá 100.000, phí 150.000; rồi bán 400 giá 120.000, phí 72.000, thuế 48.000, giá vốn bình quân 100.150):
+
+| Tài khoản | FPT (mua) | VND (mua) | FPT (bán) | VND (bán) |
+| --- | --- | --- | --- | --- |
+| Đầu tư:Chứng khoán VN | +1.000 (giá vốn 100.150.000) | | −400 (giá vốn 40.060.000) | |
+| Vốn chủ:Trung gian mua bán tài sản | −1.000 | +100.150.000 | +400 | −40.060.000 |
+| Tiền | | −100.150.000 | | +47.880.000 |
+| Chi phí:Phí và thuế đầu tư:Phí giao dịch | | | | +72.000 |
+| Chi phí:Phí và thuế đầu tư:Thuế bán chứng khoán | | | | +48.000 |
+| Thu nhập:Lãi/lỗ đầu tư đã thực hiện | | | | −7.940.000 |
+
+Lãi/lỗ đã thực hiện = giá bán gộp − giá vốn; phí và thuế bán là dòng riêng. Giá vốn bình quân: mọi lô giảm theo cùng tỷ lệ; FIFO: lô cũ trước. Bán hết một vị thế trả đúng phần giá vốn còn lại. Đảo bút toán bán thì lô hồi lại. Mua mỗi lần ghi thêm giá `trade` của ngày đó.
+
+**Lãi dồn tích** (tiền gửi có kỳ hạn và trái phiếu dùng chung):
+
+- Lãi dồn đến hết ngày *d* = làm tròn(gốc × lãi suất × số ngày từ ngày bắt đầu kỳ tới *d*+1 / mẫu số), mẫu số theo quy ước ngày (mặc định actual/365; có actual/360, actual/actual, 30/360). Mỗi bút toán ghi phần chênh của số luỹ kế, nên tổng các bút toán của một kỳ bằng đúng tiền lãi cả kỳ.
+- Cuối mỗi tháng (cron tự ghi, khoá chống trùng theo công cụ và ngày): Phải thu lãi:[X] + / Thu nhập:Lãi tiền gửi (hoặc Lãi trái phiếu) −. Màn hình tự tính phần dồn tới hôm nay, không tạo bút toán; tài sản ròng chỉ tính phần đã ghi sổ.
+- Kỳ trả lãi và ngày đáo hạn sinh đề xuất `schedule` trong Hộp duyệt: Tiền + / Phải thu lãi:[X] − (phần đã dồn) / Thu nhập − (phần từ cuối tháng trước tới ngày trả); đáo hạn thêm Sổ TK − gốc. Ghép với dòng sao kê khi tiền về.
+- Đáo hạn có tái tục: gốc (và lãi nếu chọn) ở lại tài khoản sổ tiết kiệm, tạo kỳ mới nối bằng `previous_id`.
+- Tất toán trước hạn ghi theo số tiền **thực nhận**: Tiền + thực nhận / Sổ TK − gốc / Phải thu lãi − toàn bộ phần đã dồn / Thu nhập ± phần chênh (thường là ghi nợ, vì chỉ hưởng lãi không kỳ hạn). Form gợi ý số tiền theo `early_rate`.
+- Trái phiếu mua giữa kỳ: phần lãi dồn tích trả cho bên bán ghi vào Phải thu lãi, không vào giá vốn; coupon kỳ đó trừ phần này trước khi ghi thu nhập. Coupon tính trên số lượng nắm giữ từng ngày.
 
 **Cho vay** là tài sản, không phải chi tiêu:
 
@@ -167,10 +198,20 @@ Giá đổi không tạo bút toán; giá trị = số lượng × giá mới nh
 | Đến kỳ trả | Bản nháp trong Hộp duyệt theo lịch | Ghép khi tiền về |
 | Thu gốc và lãi | Ngân hàng + / Cho vay − (gốc) / Thu nhập:Lãi cho vay − (lãi) | Lãi là thu nhập |
 | Trễ hạn | Không bút toán; trạng thái "Trễ n ngày" | Cảnh báo trên Tổng quan |
-| Nghi khó đòi | Chi phí:Dự phòng nợ khó đòi + / Cho vay:Dự phòng − | Hoàn nhập khi thu được |
-| Xoá nợ | Cho vay:Dự phòng + / Cho vay:[Người vay] − | Khoản vay đóng |
+| Nghi khó đòi | Chi phí:Dự phòng nợ khó đòi + / Cho vay:Dự phòng − | Tài sản ròng giảm |
+| Hoàn nhập khi thu được | Cho vay:Dự phòng + / Thu nhập:Hoàn nhập dự phòng − | Tài sản ròng tăng; chi phí kỳ trước không bị sửa |
+| Xoá nợ | Cho vay:Dự phòng + / Cho vay:[Người vay] −; phần vượt dự phòng ghi Chi phí:Dự phòng nợ khó đòi + | Khoản vay đóng |
 
-Lãi cho vay của cá nhân có thể chịu thuế TNCN (thu nhập từ đầu tư vốn); mức cụ thể đưa vào `tax_rules`.
+Lãi cho vay ghi khi thực thu, không dồn tích. Lịch trả sinh từ `repayment` (một lần cuối kỳ, gốc đều, niên kim) hoặc nhập tay; trạng thái "đúng hạn / trễ n ngày" tính từ lịch và số đã thu luỹ kế (gốc trước, rồi lãi), không lưu. Lãi cho vay của cá nhân có thể chịu thuế TNCN (thu nhập từ đầu tư vốn); mức cụ thể đưa vào `tax_rules`.
+
+**Tách thay đổi tài sản ròng** thành ba phần, cộng lại đúng tổng tới từng đơn vị đồng báo cáo:
+
+- Ký hiệu: *D* đồng báo cáo; mỗi loại hàng *c* có đồng yết giá *Q(c)* (fiat: Q(c) = c); *p(c,t)* giá của c bằng Q(c), giá gần nhất ≤ t (fiat: p ≡ 1); *X(Q,t)* tỷ giá Q → D (bằng 1 khi Q = D); *P(c,t) = p·X*.
+- Tài sản ròng NW(t) = Σ số lượng ròng của c trong tài khoản Tài sản và Nợ (cả hai sổ) × P(c,t), chỉ từ bút toán đã ghi.
+- Chia (t0, t1] tại các ngày có posting vào tài sản hoặc nợ; trong mỗi đoạn [a, b] số lượng q của mỗi c không đổi. Hiệu ứng nắm giữ: **giá** += q·(p_b − p_a)·X_a; **tỷ giá** += q·p_b·(X_b − X_a).
+- Mỗi bút toán trong kỳ định giá theo giá ngày của nó. Vì bút toán tự cân theo loại hàng, phần nó làm đổi tài sản ròng bằng −Σ các dòng Thu nhập, Chi phí, Vốn chủ của nó, xếp theo tài khoản: Thu nhập, Chi phí, Vốn chủ:Số dư đầu kỳ, Rút về Cá nhân → **để dành**; Vốn chủ:Đánh giá lại tài sản, Vốn chủ:Trung gian mua bán tài sản → **giá**; Vốn chủ:Chuyển đổi tiền tệ → **tỷ giá**.
+- Hệ quả: tài sản ngoại tệ có giá biến động (ví dụ AAPL khi xem bằng VND) thì giá tăng trên sàn là *giá* (theo tỷ giá đầu đoạn), USD lên so với VND là *tỷ giá* (trên giá cuối đoạn); xem bằng USD thì AAPL không có phần tỷ giá, còn cổ phiếu VN thì có. Lãi/lỗ đã thực hiện, lãi dồn tích, dự phòng, phí và thuế bán, số dư đầu kỳ của tài khoản mới là *để dành*. Phí mua nằm trong giá vốn nên hiện ở *giá*. Đổi tiền theo tỷ giá thật khác tham chiếu: phần chênh là *tỷ giá*.
+- Tính bằng Decimal độ chính xác cao; ΔNW = NW(t1) − NW(t0), mỗi vế làm tròn về đơn vị của D như khi hiển thị. Làm tròn *để dành* và *tỷ giá* về đơn vị của D, *giá* = ΔNW − hai phần kia (phần lẻ làm tròn rơi vào *giá*). Khi mọi giá yết bằng D và không có ngoại tệ thì *tỷ giá* đúng bằng 0.
 
 ## Thực nhận
 
@@ -183,11 +224,36 @@ Lãi cho vay của cá nhân có thể chịu thuế TNCN (thu nhập từ đầ
 5. − Thuế khấu trừ tại nguồn nước ngoài, nếu có.
 6. = **Tiền nền tảng trả** (khớp báo cáo thanh toán).
 7. − Phí Payoneer, phí ngân hàng nhận tiền quốc tế, chênh lệch tỷ giá.
-8. − **Thuế kinh doanh cá nhân VN** trên doanh thu, trích trước vào "Nợ:Thuế phải nộp" mỗi khi tiền về.
+8. − **Thuế TNCN kinh doanh VN**, trích trước hằng tháng vào "Nợ:Thuế phải nộp" = thuế suất × (doanh thu − chi phí được trừ) của tháng, theo `tax_rules` của dải doanh thu năm dự kiến (xem mục Thuế kinh doanh).
 9. − Chi phí vận hành kinh doanh.
 10. = **Thực nhận.**
 
 Thuế suất và ngưỡng không viết cứng; nằm trong `tax_rules` có ngày hiệu lực.
+
+### Thuế kinh doanh (chốt 04/12/2026, năm thuế 2026)
+
+Đường tiền: Apple, Google, Paddle → Payoneer (USD) → tài khoản ngoại tệ ở ngân hàng VN. Apple, Google, Paddle là bên bán chính thức (merchant of record), nên **doanh thu tính thuế = tiền nền tảng trả (proceeds)** quy VND theo tỷ giá ngày ghi nhận; phí nền tảng không lặp lại thành chi phí.
+
+Seed `tax_rules` (jurisdiction VN, activity = sản xuất/xuất bản phần mềm):
+
+| Doanh thu năm (VND) | pit_method | rate_pit | Kỳ | Căn cứ |
+| --- | --- | --- | --- | --- |
+| ≤ 1 tỷ | exempt | 0 | thông báo doanh thu năm trước 31/01 năm sau | NĐ 68/2026 sửa bởi NĐ 141/2026 |
+| > 1 – 3 tỷ | profit (hoặc revenue_pct trên phần vượt 1 tỷ, chọn tối thiểu 2 năm) | 15% | quý | Luật 109/2025/QH15, NĐ 68/2026 |
+| > 3 – 50 tỷ | profit (bắt buộc) | 17% | tạm nộp quý; quyết toán 02/CNKD-TNCN-QTT trước 31/03 năm sau | như trên |
+| > 50 tỷ | profit | 20% | tạm nộp tháng; quyết toán năm | như trên |
+
+GTGT: vat_treatment = exempt (sản phẩm phần mềm) hoặc zero (xuất khẩu, tiêu dùng ngoài VN, thanh toán ngoại tệ qua ngân hàng); rate_vat = 0 trong cả hai trường hợp.
+
+Quy tắc tính trong app:
+- Dải áp dụng xác định theo doanh thu năm dự kiến (run-rate), tính lại mỗi tháng; đổi dải thì điều chỉnh phần trích trước của các tháng đã qua bằng một bút toán điều chỉnh.
+- Chi phí được trừ = các tài khoản Chi phí của sổ Kinh doanh (vận hành, phí Payoneer/ngân hàng, chênh lệch tỷ giá đã thực hiện), trừ chính thuế TNCN.
+- Màn Kinh doanh hiện: thuế đã trích, đã nộp, còn phải nộp, kỳ khai tới.
+
+Gắn cờ (cần xác nhận bằng văn bản của cơ quan thuế quản lý):
+- [ ] Doanh thu tính thuế là proceeds (đang dùng) hay giá người dùng trả.
+- [ ] Phân loại ngành phần mềm để GTGT = 0 (nếu bị coi là "dịch vụ" thì GTGT 5% trên doanh thu). Khi có kết luận, cập nhật vat_treatment.
+- [ ] Cách xuất hoá đơn điện tử (bắt buộc khi doanh thu năm > 1 tỷ) cho Apple, Google, Paddle.
 
 Bảng trạng thái theo tháng bán: Doanh thu gộp · Nền tảng trả · Đã về · Còn phải thu · Thuế VN đã trích · Thực nhận · So với 40.000 · Trạng thái (Đang bán · Chờ trả · Đã về đủ · Lệch cần xem). Xuất được doanh thu theo tháng/quý/năm, theo nguồn, kèm thuế đã trích và đã nộp, bằng VND theo tỷ giá trên từng giao dịch.
 
@@ -200,7 +266,7 @@ adapter → hộp thư `raw_events` (chỉ ghi thêm) → chuẩn hoá + `match_
 | App Store Connect | Sales & Trends (ngày) + Finance reports (tháng tài chính Apple), khoá `.p8` | Hằng ngày | Doanh thu + phí → Phải thu Apple; thanh toán → tất toán Phải thu |
 | Google Play | Báo cáo earnings trong bucket GCS, service account | Hằng ngày | Như Apple |
 | Paddle | API transactions + payouts; sau này webhook | Hằng ngày | Doanh thu, phí, thuế thu hộ → Paddle balance → payout |
-| Payoneer | Import sao kê CSV; API nếu được cấp | Theo kỳ | Chuyển nội bộ + dòng phí |
+| Payoneer | Import sao kê CSV; API nếu được cấp | Theo kỳ | Nhận payout của Apple, Google, Paddle (tất toán Phải thu) và rút về ngân hàng (chuyển nội bộ + dòng phí) |
 | Techcombank, VIB, LeoBank | Import sao kê; sau này webhook/email | Khi tải lên | Ghép hoặc tạo mới |
 | MoMo | Import lịch sử (.xlsx/.csv) | Khi tải lên | Chỉ ví chính; Túi Thần Tài không vào sổ (chủ sổ chọn). Dòng trả bằng nguồn liên kết (số dư ví không đổi) tách thành nạp từ nguồn liên kết + chi |
 | Giá, tỷ giá | Adapter giá | Ngày / tuần | Bảng `prices` |
@@ -255,15 +321,18 @@ Bảo mật: Basic Auth trong proxy của Next 16, so sánh thời gian hằng, 
     - Xong khi: test kết nối bằng `wm_app` chứng minh không tắt được trigger, không sửa/xoá được bút toán đã ghi hay audit; một bản sao lưu đã được khôi phục thử thành công vào DB trống.
 2a. **Dòng tiền cá nhân.** `raw_events`, import sao kê (Techcombank, VIB, LeoBank, MoMo, Payoneer), Hộp duyệt, `match_rules`, ghép giao dịch, ngân sách, khoản định kỳ.
     - Xong khi: một tháng sao kê thật của mọi tài khoản đi qua Hộp duyệt, số dư cuối tháng khớp sao kê từng tài khoản; import lại cùng file không tạo bản ghi mới.
+3a. **Đầu tư, lãi dồn tích, cho vay.** Lô và giá vốn, quỹ, trái phiếu, tiền gửi có kỳ hạn (lãi dồn tích), `loans`, adapter giá, tỷ giá USD/VND tự động, tách thay đổi tài sản ròng.
+    - Xong khi: thay đổi tài sản ròng giữa hai ngày bất kỳ tách đủ ba phần (để dành, giá, tỷ giá) và cộng lại đúng tổng tới từng đồng; lãi dồn tích của tiền gửi và trái phiếu khớp tính tay; vòng đời một khoản vay (giải ngân → thu → trễ → dự phòng → xoá nợ) đúng bút toán.
+3b. **Dự báo, mục tiêu, điện thoại.** Dự báo 31/12, `goals`, PWA.
+    - Xong khi: mọi số dự báo truy được về từng thành phần và các thành phần cộng đúng số hiển thị; mục tiêu hiện khoảng cách và mức cần đạt mỗi tháng; PWA cài được, nhập một khoản chi trong tối đa 3 chạm.
 2b. **Thực nhận.** Adapter Paddle, App Store Connect, Google Play, `tax_rules`, màn Kinh doanh, ô Thực nhận, route cron có `CRON_SECRET`.
     - Xong khi: một tháng trọn vẹn có thực nhận khớp báo cáo thanh toán của cả ba nền tảng và sao kê, lệch dưới 1 USD.
-3. **Đầu tư, cho vay, dự báo, mục tiêu.** Lô và giá vốn, quỹ, trái phiếu, `loans`, adapter giá, tỷ giá tự động, dự báo 31/12, `goals`, PWA.
-    - Xong khi: thay đổi tài sản ròng giữa hai tháng tách đủ ba phần (để dành, giá, tỷ giá) và cộng lại đúng tổng.
+    - Dời sau giai đoạn 3 (04/12/2026): Apple, Google, Paddle chưa đăng ký xong, chưa có doanh thu. Bắt đầu khi có tài khoản nền tảng và doanh thu đầu tiên.
 4. **Thuế và tự động hoá ngân hàng.** Báo cáo khai/quyết toán thuế, xuất PDF/CSV hai đồng tiền, adapter biến động số dư.
     - Xong khi: nhập tay dưới 2 phút/ngày và bộ số liệu khai thuế xuất ra không cần chỉnh tay.
 
-Cần xác nhận trước giai đoạn 2a/2b:
+Cần xác nhận trước giai đoạn 2a/2b (2b đã dời):
 
-- [ ] Mức thuế và ngưỡng hiện hành cho cá nhân kinh doanh bán phần mềm/app ra nước ngoài, kỳ khai
-- [ ] Apple, Google, Paddle trả tiền về đâu (Payoneer?), USD hay VND
+- [x] Mức thuế và ngưỡng hiện hành, kỳ khai: xem mục Thuế kinh doanh (còn 3 điểm gắn cờ)
+- [x] Apple, Google, Paddle trả về Payoneer bằng USD
 - [ ] Định dạng sao kê xuất được của Techcombank, VIB, LeoBank, MoMo, Payoneer

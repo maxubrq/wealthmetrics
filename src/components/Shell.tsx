@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-export type Tab = 'overview' | 'ledger' | 'accounts' | 'budget';
+export type Tab = 'overview' | 'ledger' | 'accounts' | 'investments' | 'budget';
 
 const TABS: { key: Tab; href: string; label: string }[] = [
   { key: 'overview', href: '/', label: 'Tổng quan' },
   { key: 'ledger', href: '/so-cai', label: 'Sổ cái' },
   { key: 'accounts', href: '/tai-khoan', label: 'Tài khoản' },
+  { key: 'investments', href: '/dau-tu', label: 'Đầu tư' },
   { key: 'budget', href: '/ngan-sach', label: 'Ngân sách' },
 ];
 

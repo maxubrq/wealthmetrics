@@ -23,7 +23,7 @@ export interface ProposalLine {
   memo?: string | null;
 }
 
-export type ProposalKind = 'single' | 'transfer' | 'recurring';
+export type ProposalKind = 'single' | 'transfer' | 'recurring' | 'schedule';
 export type ProposalStatus = 'pending' | 'approved' | 'skipped' | 'merged';
 
 export interface RawEvent {

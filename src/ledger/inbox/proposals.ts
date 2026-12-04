@@ -2,6 +2,7 @@
 import type { Sql, Tx } from '@/src/db/client';
 import { LedgerError } from '../errors';
 import { dec } from '../money';
+import { afterScheduleApproved } from '../schedules';
 import { inTransaction, insertTransaction } from '../transactions';
 import type { IsoDate } from '../types';
 import { compilePattern, pickRule, type MatchRule } from './rules';
@@ -29,6 +30,8 @@ export interface Proposal {
   matchRuleId: number | null;
   recurringRuleId: number | null;
   dueOn: IsoDate | null;
+  /** Scheduled events (interest date, maturity, loan instalment). */
+  scheduleKey: string | null;
   transactionId: number | null;
   mergedInto: number | null;
   hint: string | null;
@@ -41,7 +44,7 @@ export interface Proposal {
 const PROPOSAL_COLUMNS = (sql: Tx) => sql`
   p.id, p.kind, p.status, p.book_id as "bookId", p.occurred_on as "occurredOn", p.description, p.postings,
   p.match_rule_id as "matchRuleId", p.recurring_rule_id as "recurringRuleId", p.due_on as "dueOn",
-  p.transaction_id as "transactionId", p.merged_into as "mergedInto", p.hint, p.created_at as "createdAt",
+  p.schedule_key as "scheduleKey", p.transaction_id as "transactionId", p.merged_into as "mergedInto", p.hint, p.created_at as "createdAt",
   p.decided_at as "decidedAt",
   coalesce((select json_agg(e order by e."occurredOn", e.id) from (
      select ${RAW_EVENT_COLUMNS(sql)} from wm_proposal_events pe join wm_raw_events r on r.id = pe.raw_event_id
@@ -124,6 +127,7 @@ export async function approveInTx(tx: Tx, id: number, edit: ProposalEdit = {}): 
     update wm_proposals set status = 'approved', transaction_id = ${transactionId}, postings = ${json(tx, lines)},
            description = ${description}
     where id = ${id}`;
+  if (p.scheduleKey) await afterScheduleApproved(tx, p.scheduleKey, transactionId);
   return transactionId;
 }
 

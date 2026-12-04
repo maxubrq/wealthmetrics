@@ -18,7 +18,13 @@ select json_build_object(
     'wm_recurring_rules', (select count(*) from public.wm_recurring_rules),
     'wm_proposals', (select count(*) from public.wm_proposals),
     'wm_proposal_events', (select count(*) from public.wm_proposal_events),
-    'wm_budgets', (select count(*) from public.wm_budgets)
+    'wm_budgets', (select count(*) from public.wm_budgets),
+    'wm_price_fetches', (select count(*) from public.wm_price_fetches),
+    'wm_lots', (select count(*) from public.wm_lots),
+    'wm_lot_disposals', (select count(*) from public.wm_lot_disposals),
+    'wm_deposits', (select count(*) from public.wm_deposits),
+    'wm_loans', (select count(*) from public.wm_loans),
+    'wm_loan_installments', (select count(*) from public.wm_loan_installments)
   ),
   'posted_transactions', (select count(*) from public.wm_transactions where status = 'posted'),
   'max_transaction_id', (select coalesce(max(id), 0) from public.wm_transactions),
