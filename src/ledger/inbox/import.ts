@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { Sql, Tx } from '@/src/db/client';
-import { parserById, StatementError, type ParsedStatement } from '@/src/import';
+import { detectParser, pairWithToDb, parserById, StatementError, type ParsedStatement } from '@/src/import';
 import { LedgerError } from '../errors';
 import { inTransaction } from '../transactions';
 import { externalIds } from './external-id';
@@ -21,15 +21,23 @@ export interface ImportInput {
 
 export interface ImportResult {
   importId: number;
+  parserId: string;
   rowsTotal: number;
   rowsNew: number;
-  outcomes: Record<Outcome, number>;
+  /** before_opening: dated on or before the account's opening balance, stored but not proposed. */
+  outcomes: Record<Outcome | 'before_opening', number>;
+  openingOn: string | null;
   closing: ParsedStatement['closing'];
 }
 
 export async function importStatement(sql: Sql, input: ImportInput): Promise<ImportResult> {
-  const parser = parserById(input.parserId);
-  if (!parser) throw new LedgerError('invalid_input', `không có định dạng "${input.parserId}"`);
+  const parser = input.parserId === 'auto' ? detectParser(input.bytes, input.fileName) : parserById(input.parserId);
+  if (!parser) {
+    throw new LedgerError(
+      'invalid_input',
+      input.parserId === 'auto' ? 'không nhận ra định dạng sao kê; chọn định dạng bằng tay' : `không có định dạng "${input.parserId}"`,
+    );
+  }
   let parsed: ParsedStatement;
   try {
     parsed = parser.parse(input.bytes, input.fileName);
@@ -53,6 +61,18 @@ export async function importParsed(
     if (!account) throw new LedgerError('not_found', `không có tài khoản ${input.accountId}`);
     if (account.isPlaceholder) throw new LedgerError('invalid_input', 'chọn tài khoản lá có sao kê, không chọn tài khoản cha');
     if (!account.currency) throw new LedgerError('invalid_input', `tài khoản "${account.name}" chưa đặt loại tiền`);
+    if (parsed.currency && parsed.currency !== account.currency) {
+      throw new LedgerError('invalid_input', `sao kê bằng ${parsed.currency}, tài khoản "${account.name}" giữ ${account.currency}`);
+    }
+
+    // Lines up to the account's opening-balance date are already inside that balance: they are
+    // kept in the inbox as history but never proposed, or they would be counted twice.
+    const [cut] = await tx<{ on: string | null }[]>`
+      select max(t.occurred_on)::text as "on" from wm_transactions t
+      join wm_postings p on p.transaction_id = t.id
+      where t.source = 'opening' and t.status = 'posted' and p.account_id = ${account.id}
+        and not exists (select 1 from wm_transactions r where r.reverses_id = t.id)`;
+    const openingOn = cut?.on ?? null;
 
     const ids = externalIds(account.id, parsed.lines);
     const existing = new Set(
@@ -79,9 +99,10 @@ export async function importParsed(
     for (const { l, id } of fresh) {
       const [row] = await tx<{ id: number }[]>`
         insert into wm_raw_events (import_id, source, external_id, account_id, occurred_on, amount, commodity,
-                                   description, fee, balance_after, payload)
+                                   description, fee, balance_after, pair_with, payload)
         values (${imp.id}, ${input.source}, ${id}, ${account.id}, ${l.occurredOn}, ${l.amount}, ${account.currency},
-                ${l.description}, ${l.fee}, ${l.balanceAfter}, ${json(tx, { ...l.raw, file: input.fileName })})
+                ${l.description}, ${l.fee}, ${l.balanceAfter}, ${pairWithToDb(l.pairWith)},
+                ${json(tx, { ...l.raw, file: input.fileName })})
         on conflict (source, external_id) do nothing
         returning id`;
       if (row) newIds.push(row.id);
@@ -96,12 +117,18 @@ export async function importParsed(
         do update set amount = excluded.amount, note = excluded.note`;
     }
 
-    const outcomes: Record<Outcome, number> = { attached: 0, transfer: 0, auto_approved: 0, rule: 0, unmatched: 0 };
+    const outcomes: Record<Outcome | 'before_opening', number> = {
+      attached: 0, transfer: 0, auto_approved: 0, rule: 0, unmatched: 0, before_opening: 0,
+    };
     const ctx = { accounts, rules: await loadRules(tx) };
     for (const ev of await loadRawEvents(tx, newIds)) {
-      outcomes[await processRawEvent(tx, ev, ctx)]++;
+      if (openingOn && ev.occurredOn <= openingOn) outcomes.before_opening++;
+      else outcomes[await processRawEvent(tx, ev, ctx)]++;
     }
-    return { importId: imp.id, rowsTotal: parsed.lines.length, rowsNew: newIds.length, outcomes, closing: parsed.closing };
+    return {
+      importId: imp.id, parserId: input.source, rowsTotal: parsed.lines.length, rowsNew: newIds.length, outcomes,
+      openingOn, closing: parsed.closing,
+    };
   });
 }
 

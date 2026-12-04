@@ -194,9 +194,10 @@ export async function importStatementAction(_: FormState, form: FormData): Promi
       o.transfer ? `${o.transfer} chuyển nội bộ` : '',
       o.attached ? `${o.attached} ghép vào đề xuất có sẵn` : '',
       o.rule + o.unmatched ? `${o.rule + o.unmatched} chờ duyệt` : '',
+      o.before_opening ? `${o.before_opening} dòng trước ngày số dư đầu kỳ (${r.openingOn}) chỉ lưu, không đề xuất` : '',
       r.closing ? `số dư cuối kỳ ${r.closing.amount} ngày ${r.closing.onDate}` : 'sao kê không có số dư cuối kỳ',
     ];
-    return `Đã nhập: ${parts.filter(Boolean).join(' · ')}`;
+    return `Đã nhập (${r.parserId}): ${parts.filter(Boolean).join(' · ')}`;
   });
 }
 

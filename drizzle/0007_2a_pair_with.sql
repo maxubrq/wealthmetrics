@@ -1,0 +1,2 @@
+ALTER TABLE "wm_raw_events" ADD COLUMN "pair_with" text;--> statement-breakpoint
+ALTER TABLE "wm_raw_events" ADD CONSTRAINT "wm_raw_events_pair_with_chk" CHECK ("wm_raw_events"."pair_with" is null or "wm_raw_events"."pair_with" = 'none' or "wm_raw_events"."pair_with" like 'institution:_%');

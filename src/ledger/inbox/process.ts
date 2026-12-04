@@ -22,7 +22,7 @@ import {
   RAW_EVENT_COLUMNS,
   type RawEvent,
 } from './store';
-import { dayDiff, TRANSFER_WINDOW_DAYS, transferFee } from './transfer';
+import { dayDiff, pairAllowed, TRANSFER_WINDOW_DAYS, transferFee } from './transfer';
 
 export interface InboxContext {
   accounts: AccountIndex;
@@ -184,7 +184,13 @@ export async function processRawEvent(tx: Tx, ev: RawEvent, ctx: InboxContext): 
       const bookable = outBook === inBook || clearing !== null;
       return { f, out, inn, fee, bothFree, clearing, bookable };
     })
-    .filter((c) => c.fee !== null && c.bookable)
+    .filter(
+      (c) =>
+        c.fee !== null &&
+        c.bookable &&
+        pairAllowed(ev.pairWith, ctx.accounts.get(c.f.accountId)) &&
+        pairAllowed(c.f.pairWith, ctx.accounts.get(ev.accountId)),
+    )
     .sort(
       (a, b) =>
         dayDiff(a.f.occurredOn, ev.occurredOn) - dayDiff(b.f.occurredOn, ev.occurredOn) ||

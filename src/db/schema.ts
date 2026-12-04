@@ -288,6 +288,12 @@ export const rawEvents = pgTable(
     /** Fee charged on this line, included in `amount` (positive, same commodity). */
     fee: money('fee'),
     balanceAfter: money('balance_after'),
+    /**
+     * Which of my accounts this line may pair with as an internal transfer, as the statement says:
+     * null = any, 'none' = never (a payment to or from someone else), 'institution:<name>' = only
+     * an account at that institution.
+     */
+    pairWith: text('pair_with'),
     payload: jsonb('payload').notNull(),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -296,6 +302,7 @@ export const rawEvents = pgTable(
     index('wm_raw_events_account_idx').on(t.accountId, t.occurredOn),
     check('wm_raw_events_amount_nonzero_chk', sql`${t.amount} <> 0`),
     check('wm_raw_events_fee_chk', sql`${t.fee} is null or ${t.fee} > 0`),
+    check('wm_raw_events_pair_with_chk', sql`${t.pairWith} is null or ${t.pairWith} = 'none' or ${t.pairWith} like 'institution:_%'`),
   ],
 );
 

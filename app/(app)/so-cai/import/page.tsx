@@ -60,7 +60,8 @@ async function ImportPage() {
             </label>
             <label className="field">
               <span className="meta">Định dạng</span>
-              <select className="input" name="parser" defaultValue={PARSERS[0]?.id}>
+              <select className="input" name="parser" defaultValue="auto">
+                <option value="auto">Tự nhận dạng</option>
                 {PARSERS.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.label}

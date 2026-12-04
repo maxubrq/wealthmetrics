@@ -37,13 +37,15 @@ export interface RawEvent {
   description: string;
   fee: string | null;
   balanceAfter: string | null;
+  /** wm_raw_events.pair_with: null, 'none' or 'institution:<name>'. */
+  pairWith: string | null;
   payload: Record<string, unknown>;
 }
 
 export const RAW_EVENT_COLUMNS = (sql: Tx) => sql`
   r.id, r.source, r.external_id as "externalId", r.account_id as "accountId", r.occurred_on as "occurredOn",
   trim_scale(r.amount)::text as amount, r.commodity, r.description, trim_scale(r.fee)::text as fee,
-  trim_scale(r.balance_after)::text as "balanceAfter", r.payload`;
+  trim_scale(r.balance_after)::text as "balanceAfter", r.pair_with as "pairWith", r.payload`;
 
 export const json = (sql: Tx, v: unknown) => sql.json(v as postgres.JSONValue);
 

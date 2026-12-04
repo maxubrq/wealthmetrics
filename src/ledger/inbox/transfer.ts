@@ -1,5 +1,6 @@
 /** Internal transfer pairing rules (SPEC "Chuyển nội bộ"), pure. */
 import { Decimal } from '../money';
+import { fold } from './text';
 
 export interface Leg {
   amount: Decimal;
@@ -9,6 +10,21 @@ export interface Leg {
 /** Days between two ISO dates. */
 export function dayDiff(a: string, b: string): number {
   return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
+}
+
+/**
+ * Whether a line whose statement says `pairWith` (wm_raw_events.pair_with) may be one half of a
+ * transfer with `other`: 'none' never, 'institution:X' only when the account's institution or name
+ * contains X or the reverse (case and accents ignored), null always.
+ */
+export function pairAllowed(pairWith: string | null, other: { institution: string | null; name: string }): boolean {
+  if (pairWith === null) return true;
+  if (pairWith === 'none') return false;
+  const want = fold(pairWith.slice('institution:'.length)).replace(/\s+/g, '');
+  return [other.institution, other.name].some((v) => {
+    const have = fold(v ?? '').replace(/\s+/g, '');
+    return have !== '' && (have.includes(want) || want.includes(have));
+  });
 }
 
 export const TRANSFER_WINDOW_DAYS = 3;

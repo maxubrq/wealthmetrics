@@ -17,6 +17,20 @@ export interface StatementLine {
   balanceAfter: string | null;
   /** The original cells, kept in the raw event's payload. */
   raw: Record<string, string>;
+  /**
+   * What the statement says about the other side, for internal-transfer pairing: absent or null =
+   * could be any of my accounts; 'none' = someone else (never pair); { institution } = only an
+   * account at that institution (matched loosely: "techcom" finds "Techcombank").
+   */
+  pairWith?: PairWith;
+}
+
+export type PairWith = null | 'none' | { institution: string };
+
+/** pairWith as stored in wm_raw_events.pair_with. */
+export function pairWithToDb(p: PairWith | undefined): string | null {
+  if (!p) return null;
+  return p === 'none' ? 'none' : `institution:${p.institution}`;
 }
 
 export interface ParsedStatement {
@@ -25,6 +39,10 @@ export interface ParsedStatement {
   periodTo: IsoDate | null;
   /** Closing balance printed on the statement, becomes a balance assertion. */
   closing: { onDate: IsoDate; amount: string } | null;
+  /** Opening balance printed on the statement (checked against the lines, not stored). */
+  opening?: { onDate: IsoDate; amount: string } | null;
+  /** Currency printed on the statement; the import refuses an account in another currency. */
+  currency?: string | null;
 }
 
 export interface StatementParser {
@@ -33,6 +51,8 @@ export interface StatementParser {
   label: string;
   /** File extensions this parser reads, lower case without the dot. */
   extensions: string[];
+  /** Whether these bytes look like this parser's format (used by "Tự nhận dạng"). */
+  detect?(bytes: Uint8Array, fileName: string): boolean;
   parse(bytes: Uint8Array, fileName: string): ParsedStatement;
 }
 

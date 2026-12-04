@@ -1,3 +1,4 @@
+import { pairAllowed } from './transfer';
 import { describe, expect, it } from 'vitest';
 import { Decimal } from '../money';
 import { externalIds } from './external-id';
@@ -84,5 +85,18 @@ describe('recurrence', () => {
     const r = { startOn: '2026-10-05', freq: 'monthly' as const, interval: 1, endOn: '2027-01-31' };
     expect(dueDates(r, '2026-11-01', '2027-03-01')).toEqual(['2026-11-05', '2026-12-05', '2027-01-05']);
     expect(nextDueAfter(r, '2026-11-05')).toBe('2026-12-05');
+  });
+});
+
+describe('pairAllowed', () => {
+  const tcb = { institution: 'Techcombank', name: 'Techcombank' };
+  const vib = { institution: 'VIB', name: 'VIB VND' };
+  it('null pairs with anything, none with nothing, institution only with that bank (loose)', () => {
+    expect(pairAllowed(null, tcb)).toBe(true);
+    expect(pairAllowed('none', tcb)).toBe(false);
+    expect(pairAllowed('institution:techcom', tcb)).toBe(true);
+    expect(pairAllowed('institution:vib', tcb)).toBe(false);
+    expect(pairAllowed('institution:VIB', vib)).toBe(true);
+    expect(pairAllowed('institution:vib', { institution: null, name: 'Tiền mặt VND' })).toBe(false);
   });
 });
