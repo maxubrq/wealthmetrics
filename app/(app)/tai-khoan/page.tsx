@@ -478,26 +478,34 @@ function AccountPanel({
             </label>
           ) : null}
         </ActionForm>
-        <ActionForm
-          action={setHiddenAction}
-          submit={account.hidden ? 'Hiện lại tài khoản' : 'Ẩn tài khoản'}
-          buttonClass="btn btn--ghost"
-          confirm={account.hidden ? undefined : `Ẩn ${account.name}? Tài khoản phải có số dư 0; hiện lại được bất cứ lúc nào.`}
-        >
-          <input type="hidden" name="accountId" value={account.id} />
-          <input type="hidden" name="hidden" value={account.hidden ? 'false' : 'true'} />
-        </ActionForm>
-        {!hasPostings && !account.isPlaceholder && (account.type === 'asset' || account.type === 'liability') ? (
+      </div>
+
+      <div className="danger">
+        <div className="head">
+          <span className="head__title">{account.hidden ? 'Hiện lại' : 'Xoá hoặc ẩn'}</span>
+        </div>
+        <div className="stack">
           <ActionForm
-            action={removeAccountAction}
-            submit="Xoá tài khoản"
+            action={setHiddenAction}
+            submit={account.hidden ? `Hiện lại ${account.name}` : `Ẩn ${account.name}`}
             buttonClass="btn btn--ghost"
-            confirm={`Xoá ${account.name}? Chỉ xoá được tài khoản chưa từng có bút toán; tạo lại cùng tên thì dùng lại tài khoản này.`}
+            {...(account.hidden ? {} : { confirm: { arm: `Bấm lần nữa để ẩn ${account.name}`, note: 'Số dư phải bằng 0; hiện lại được bất cứ lúc nào.' } })}
           >
             <input type="hidden" name="accountId" value={account.id} />
-            <input type="hidden" name="book" value={view} />
+            <input type="hidden" name="hidden" value={account.hidden ? 'false' : 'true'} />
           </ActionForm>
-        ) : null}
+          {!hasPostings && !account.isPlaceholder && (account.type === 'asset' || account.type === 'liability') ? (
+            <ActionForm
+              action={removeAccountAction}
+              submit={`Xoá ${account.name}`}
+              buttonClass="btn btn--ghost"
+              confirm={{ arm: `Bấm lần nữa để xoá ${account.name}`, note: 'Chỉ tài khoản chưa từng có bút toán. Thêm lại cùng tên thì dùng lại tài khoản này.' }}
+            >
+              <input type="hidden" name="accountId" value={account.id} />
+              <input type="hidden" name="book" value={view} />
+            </ActionForm>
+          ) : null}
+        </div>
       </div>
     </>
   );

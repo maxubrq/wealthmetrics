@@ -455,6 +455,14 @@ Màn đăng nhập là một khung toàn màn hình:
 - "Sổ Tài Sản" dùng CDA Display, cỡ co giãn theo §3.2 nhưng trần 96 px, neo góc dưới-trái của nửa trên;
 - form nằm ở cột 1–4 trên desktop.
 
+### 5.6 Hành động khó quay lại (chốt 05/12/2026)
+
+Xoá, ẩn, đóng khoản gửi, tất toán trước hạn, xoá nợ, đảo bút toán, lưu trữ mục tiêu. **Không dùng đỏ**: `--signal` giữ một nghĩa là tiền đi ra hoặc tiền đang nợ (§2.1). Thay vào đó, ba dấu hiệu:
+
+1. **Vùng riêng.** Đặt cuối khối, sau một rule 2 px `--ink` (`.danger`), có đề mục nói việc ("Xoá hoặc ẩn", "Xoá nợ"). Không trộn với các form thường phía trên.
+2. **Nhãn nói rõ việc và đối tượng.** "Xoá Techcom CD", không phải "Xoá" hay "OK".
+3. **Bấm hai lần.** Lần đầu nút đổi thành "Bấm lần nữa để …" kèm một dòng hệ quả cỡ M `--ink-2`; sau 5 giây không bấm thì trở lại. Không dùng hộp `confirm` của trình duyệt.
+
 ---
 
 ## 6. Những thứ bị cấm (giữ từ v1, bổ sung)

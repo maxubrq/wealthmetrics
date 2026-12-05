@@ -117,7 +117,7 @@ async function Goals() {
                       }}
                     />
                   </ActionForm>
-                  <ActionForm action={archiveGoalAction} submit="Lưu trữ" buttonClass="btn btn--quiet" confirm="Lưu trữ mục tiêu này?" className="inline">
+                  <ActionForm action={archiveGoalAction} submit="Lưu trữ" buttonClass="btn btn--quiet" confirm={{ arm: 'Bấm lần nữa để lưu trữ', note: 'Mục tiêu rời khỏi danh sách đang theo dõi.' }} className="inline">
                     <input type="hidden" name="id" value={g.id} />
                   </ActionForm>
                 </details>

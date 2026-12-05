@@ -141,7 +141,7 @@ async function Ledger({ searchParams }: { searchParams: SearchParams }) {
                               submit="Đảo"
                               buttonClass="btn btn--quiet"
                               className="inline"
-                              confirm={`Đảo bút toán #${t.id} “${t.description}”? Một bút toán ngược dấu sẽ được ghi; bản gốc giữ nguyên.`}
+                              confirm={{ arm: `Bấm lần nữa để đảo #${t.id}`, note: 'Ghi một bút toán ngược dấu; bản gốc giữ nguyên.' }}
                             >
                               <input type="hidden" name="id" value={t.id} />
                             </ActionForm>

@@ -127,9 +127,15 @@ export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql:
                 </select>
               </ActionForm>
             </details>
-            <details className="minor">
+            <details className="danger">
               <summary className="head__title">Đóng khoản gửi nhập lãi tay</summary>
-              <ActionForm action={closeManualDepositAction} submit="Đóng khoản gửi" className="stack" buttonClass="btn btn--ghost" confirm="Đóng khoản gửi? Chỉ đóng được khi số dư bằng 0.">
+              <ActionForm
+                action={closeManualDepositAction}
+                submit="Đóng khoản gửi"
+                className="stack"
+                buttonClass="btn btn--ghost"
+                confirm={{ arm: 'Bấm lần nữa để đóng {depositId}', note: 'Chỉ đóng được khi số dư bằng 0.' }}
+              >
                 <select name="depositId" className="input">
                   {manualRows
                     .filter((m) => m.balance.isZero())
@@ -148,9 +154,15 @@ export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql:
           </>
         ) : null}
         {fixedDeposits.length > 0 ? (
-          <details className="minor">
+          <details className="danger">
             <summary className="head__title">Tất toán trước hạn</summary>
-            <ActionForm action={closeDepositEarlyAction} submit="Ghi tất toán" className="stack" buttonClass="btn btn--ghost" confirm="Tất toán trước hạn? Lãi đã dồn tích sẽ được điều chỉnh theo số thực nhận.">
+            <ActionForm
+              action={closeDepositEarlyAction}
+              submit="Ghi tất toán"
+              className="stack"
+              buttonClass="btn btn--ghost"
+              confirm={{ arm: 'Bấm lần nữa để tất toán {depositId}', note: 'Lãi đã dồn tích được điều chỉnh theo số thực nhận.' }}
+            >
               <select name="depositId" className="input">
                 {fixedDeposits.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -219,7 +231,7 @@ export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql:
         </div>
         {loanRows.length > 0 ? (
           <details className="minor">
-            <summary className="head__title">Thu nợ, dự phòng, xoá nợ</summary>
+            <summary className="head__title">Thu nợ, dự phòng</summary>
             <ActionForm action={loanAction} submit="Ghi" className="stack" buttonClass="btn btn--ghost">
               <select name="loanId" className="input">
                 {loanRows.map(({ loan }) => (
@@ -232,7 +244,6 @@ export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql:
                 <option value="collect">Thu gốc và lãi</option>
                 <option value="provision">Trích dự phòng (nghi khó đòi)</option>
                 <option value="writeback">Hoàn nhập dự phòng</option>
-                <option value="writeoff">Xoá nợ phần còn lại</option>
               </select>
               <div className="inline" style={{ gap: 12 }}>
                 <label className="field" style={{ flex: 1 }}>
@@ -268,6 +279,31 @@ export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql:
               <RescheduleFields
                 loans={loanRows.map(({ loan, status }) => ({ id: loan.id, name: loan.counterparty, outstanding: status.outstanding.toFixed(), currency: loan.currency }))}
               />
+            </ActionForm>
+          </details>
+        ) : null}
+        {loanRows.length > 0 ? (
+          <details className="danger">
+            <summary className="head__title">Xoá nợ</summary>
+            <ActionForm
+              action={loanAction}
+              submit="Xoá nợ"
+              className="stack"
+              buttonClass="btn btn--ghost"
+              confirm={{ arm: 'Bấm lần nữa để xoá nợ {loanId}', note: 'Phần còn nợ trừ vào dự phòng, phần vượt ghi chi phí; khoản vay đóng.' }}
+            >
+              <input type="hidden" name="op" value="writeoff" />
+              <select name="loanId" className="input">
+                {loanRows.map(({ loan }) => (
+                  <option key={loan.id} value={loan.id}>
+                    {loan.counterparty}
+                  </option>
+                ))}
+              </select>
+              <label className="field">
+                <span className="meta">Ngày</span>
+                <input name="onDate" type="date" className="input num" defaultValue={asOf} required />
+              </label>
             </ActionForm>
           </details>
         ) : null}
