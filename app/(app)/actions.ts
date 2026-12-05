@@ -10,7 +10,7 @@ import {
   LedgerError,
   addBalanceAssertion,
   approveProposal,
-  createAccount,
+  openAccount,
   createRecurringRule,
   importStatement,
   setBudget,
@@ -179,13 +179,18 @@ export async function setOpeningAction(_: FormState, form: FormData): Promise<Fo
 
 export async function createAccountAction(_: FormState, form: FormData): Promise<FormState> {
   return run(async () => {
-    const a = await createAccount(getSql(), {
+    const subtype = (['bank', 'wallet', 'cash'] as const).find((x) => x === str(form, 'subtype'));
+    const { account, openingId } = await openAccount(getSql(), {
       parentId: int(form, 'parentId'),
       name: str(form, 'name'),
+      ...(subtype ? { subtype } : {}),
       currency: str(form, 'currency') || null,
       institution: str(form, 'institution') || null,
+      ...(optionalAmount(form, 'balance') ? { balance: amount(form, 'balance') } : {}),
+      asOf: str(form, 'asOf') ? date(form, 'asOf') : todayVN(),
     });
-    return `Đã thêm ${a.path}`;
+    const where = account.path.replace(/:/g, ' · ');
+    return openingId ? `Đã thêm ${where}, số dư đầu kỳ #${openingId}` : `Đã thêm ${where}`;
   });
 }
 

@@ -1,4 +1,5 @@
-import { closeDepositEarlyAction, closeManualDepositAction, createDepositAction, createLoanAction, loanAction, recordDepositInterestAction } from '../actions';
+import Link from 'next/link';
+import { closeDepositEarlyAction, closeManualDepositAction, loanAction, recordDepositInterestAction } from '../actions';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
 import type { Tx } from '@/src/db/client';
@@ -23,7 +24,7 @@ function ManualYield({ m }: { m: { deposit: { currency: string }; yield: Awaited
 }
 
 /** Term deposits and money lent (SPEC "Lãi dồn tích", "Cho vay"): terms, status, and their forms. */
-export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf: string; cashAccounts: Account[] }) {
+export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql: Tx; asOf: string; cashAccounts: Account[]; addHref: (kind: string) => string }) {
   const deposits = await listDeposits(sql, { open: true });
   const manualRows = await Promise.all(
     deposits
@@ -46,6 +47,9 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
         <div className="head">
           <span className="head__title">Tiền gửi có kỳ hạn</span>
           <span className="meta num">lãi dồn tích đến hôm nay, chưa ghi sổ phần sau cuối tháng</span>
+          <Link className="btn btn--ghost" href={addHref('tiet-kiem')}>
+            + Mở sổ
+          </Link>
         </div>
         <div className="scroll-x">
           <table className="tbl">
@@ -92,76 +96,6 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
             </tbody>
           </table>
         </div>
-        <details className="minor">
-          <summary className="head__title">Mở sổ tiết kiệm</summary>
-          <ActionForm action={createDepositAction} submit="Mở sổ" className="stack" buttonClass="btn btn--ghost">
-            <input name="name" className="input" placeholder="Tên, ví dụ TCB 6 tháng 12/2026" required />
-            <input name="institution" className="input" placeholder="Ngân hàng" />
-            <div className="inline" style={{ gap: 12 }}>
-              <label className="field" style={{ flex: 2 }}>
-                <span className="meta">Số tiền gửi</span>
-                <input name="principal" className="input num" inputMode="decimal" required />
-              </label>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Loại tiền</span>
-                <select name="currency" className="input num" defaultValue="VND">
-                  <option>VND</option>
-                  <option>USD</option>
-                </select>
-              </label>
-            </div>
-            <div className="inline" style={{ gap: 12 }}>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Lãi suất %/năm</span>
-                <input name="rate" className="input num" inputMode="decimal" placeholder="6,2 (bỏ trống nếu nhập lãi tay)" />
-              </label>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Lãi rút trước hạn %/năm</span>
-                <input name="earlyRate" className="input num" inputMode="decimal" placeholder="0,1" />
-              </label>
-            </div>
-            <div className="inline" style={{ gap: 12 }}>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Ngày gửi</span>
-                <input name="openedOn" type="date" className="input num" defaultValue={asOf} required />
-              </label>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Kỳ hạn (tháng)</span>
-                <input name="termMonths" className="input num" inputMode="numeric" placeholder="6" />
-              </label>
-            </div>
-            <label className="field">
-              <span className="meta">hoặc ngày đáo hạn</span>
-              <input name="maturesOn" type="date" className="input num" />
-            </label>
-            <div className="inline" style={{ gap: 12 }}>
-              <select name="interestMode" className="input" style={{ flex: 1 }}>
-                <option value="at_maturity">Lãi cuối kỳ</option>
-                <option value="periodic">Lãi định kỳ</option>
-                <option value="manual">Nhập lãi tay (không kỳ hạn, không tái tục)</option>
-              </select>
-              <input name="periodMonths" className="input num" inputMode="numeric" placeholder="tháng/kỳ" style={{ flex: 1 }} />
-            </div>
-            <select name="rollover" className="input">
-              <option value="none">Không tái tục</option>
-              <option value="principal">Tái tục gốc, lãi về tài khoản</option>
-              <option value="principal_interest">Tái tục gốc và lãi</option>
-            </select>
-            <label className="field">
-              <span className="meta">Tiền từ</span>
-              <select name="from" className="input">
-                {cashOptions}
-                <option value="opening">Đã gửi từ trước (số dư đầu kỳ)</option>
-              </select>
-            </label>
-            <label className="field">
-              <span className="meta">Lãi và gốc về</span>
-              <select name="payoutAccountId" className="input">
-                {cashOptions}
-              </select>
-            </label>
-          </ActionForm>
-        </details>
         {manualRows.length > 0 ? (
           <>
             <details className="minor">
@@ -240,6 +174,9 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
         <div className="head">
           <span className="head__title">Cho vay</span>
           <span className="meta num">lãi ghi khi thực thu · trạng thái tính từ lịch trả</span>
+          <Link className="btn btn--ghost" href={addHref('cho-vay')}>
+            + Cho vay
+          </Link>
         </div>
         <div className="scroll-x">
           <table className="tbl">
@@ -279,59 +216,6 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
             </tbody>
           </table>
         </div>
-        <details className="minor">
-          <summary className="head__title">Ghi khoản cho vay mới</summary>
-          <ActionForm action={createLoanAction} submit="Ghi khoản vay" className="stack" buttonClass="btn btn--ghost">
-            <input name="counterparty" className="input" placeholder="Người vay" required />
-            <div className="inline" style={{ gap: 12 }}>
-              <label className="field" style={{ flex: 2 }}>
-                <span className="meta">Số tiền</span>
-                <input name="principal" className="input num" inputMode="decimal" required />
-              </label>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Loại tiền</span>
-                <select name="currency" className="input num" defaultValue="VND">
-                  <option>VND</option>
-                  <option>USD</option>
-                </select>
-              </label>
-            </div>
-            <div className="inline" style={{ gap: 12 }}>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Lãi suất %/năm, 0 nếu không lãi</span>
-                <input name="rate" className="input num" inputMode="decimal" defaultValue="0" />
-              </label>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Ngày giải ngân</span>
-                <input name="disbursedOn" type="date" className="input num" defaultValue={asOf} required />
-              </label>
-            </div>
-            <select name="repayment" className="input">
-              <option value="bullet">Trả một lần cuối kỳ</option>
-              <option value="equal_principal">Gốc đều mỗi kỳ</option>
-              <option value="annuity">Niên kim (trả đều)</option>
-            </select>
-            <div className="inline" style={{ gap: 12 }}>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Số kỳ</span>
-                <input name="count" className="input num" inputMode="numeric" defaultValue="1" />
-              </label>
-              <label className="field" style={{ flex: 1 }}>
-                <span className="meta">Tháng mỗi kỳ (một lần: cả kỳ hạn)</span>
-                <input name="periodMonths" className="input num" inputMode="numeric" defaultValue="12" required />
-              </label>
-            </div>
-            <input name="collateral" className="input" placeholder="Tài sản bảo đảm (nếu có)" />
-            <input name="note" className="input" placeholder="Ghi chú, nơi lưu giấy vay" />
-            <label className="field">
-              <span className="meta">Tiền đi từ</span>
-              <select name="from" className="input">
-                {cashOptions}
-                <option value="opening">Đã cho vay từ trước (số dư đầu kỳ)</option>
-              </select>
-            </label>
-          </ActionForm>
-        </details>
         {loanRows.length > 0 ? (
           <details className="minor">
             <summary className="head__title">Thu nợ, dự phòng, xoá nợ</summary>

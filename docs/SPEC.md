@@ -41,6 +41,20 @@ Ví dụ, rút 5 triệu tiền mặt từ Techcombank:
 
 Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán, tài khoản cha chỉ để cộng dồn. Được thêm, đổi tên, sửa ngân hàng (`institution`, dùng để gán sao kê vào đúng tài khoản), ẩn và hiện lại. Đổi loại tiền chỉ khi tài khoản chưa có bút toán. Không ẩn tài khoản còn số dư khác 0. Không xoá tài khoản.
 
+**Thêm theo nhu cầu** (chốt 05/12/2026). Màn Tài khoản có một nút "+ Thêm", hỏi trước "thêm gì", rồi mở đúng form cho loại đó:
+
+- Tài khoản ngân hàng, ví, tiền mặt: lá dưới Tài sản:Tiền; tên, ngân hàng, loại (ngân hàng/ví/tiền mặt), loại tiền, số dư hiện có.
+- Sổ tiết kiệm có kỳ hạn: form mở sổ (lãi suất, kỳ hạn, cách trả lãi, tái tục).
+- Khoản gửi rút linh hoạt: form mở sổ chế độ nhập lãi tay, chỉ hỏi tên, ngân hàng, số tiền, ngày gửi, tiền từ đâu.
+- Thẻ tín dụng: lá dưới Nợ:Thẻ tín dụng; tên, ngân hàng, loại tiền, dư nợ hiện tại.
+- Khoản vay nợ: lá dưới Nợ:Vay; tên, loại tiền, dư nợ hiện tại.
+- Khoản cho vay: form cho vay.
+- Đầu tư: chuyển sang màn Đầu tư.
+- Tài sản khác (nhà, xe, cổ phần, bảo hiểm…): lá dưới nhóm chọn; tên, loại tiền, giá trị hiện tại.
+- Tài khoản khác: form chung (chọn nhóm cha), dùng cho sổ Kinh doanh và các trường hợp còn lại.
+
+Số dư hiện có hoặc dư nợ hiện tại (nhập số dương, để trống nếu bằng 0) ghi như số dư đầu kỳ tại ngày chọn (mặc định hôm nay), cùng giao dịch với việc tạo tài khoản. Nhóm Tài sản:Tiền gửi có kỳ hạn, Tài sản:Phải thu lãi và Tài sản:Cho vay chỉ nhận lá do form riêng tạo (mở sổ, cho vay, trái phiếu): form thêm tài khoản thường từ chối và chỉ sang form đúng, vì lá tạo tay không có kỳ hạn, lãi suất, lịch thu nên không tự ghi lãi và dự báo không biết tới.
+
 **Sổ Kinh doanh** (doanh thu app, chủ yếu USD)
 
 - Tài sản

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Fragment, Suspense } from 'react';
-import { addAssertionAction, createAccountAction, setHiddenAction, setOpeningAction, updateAccountAction } from '../actions';
+import { addAssertionAction, setHiddenAction, setOpeningAction, updateAccountAction } from '../actions';
+import { AddPanel, isAddKind } from './AddForms';
 import { DepositsLoans } from './DepositsLoans';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
@@ -129,6 +130,8 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
   const selectedId = typeof sp.acc === 'string' ? Number.parseInt(sp.acc, 10) : NaN;
   const showHidden = sp.an === '1';
   const q = (extra: string) => `/tai-khoan?book=${view}${showHidden ? '&an=1' : ''}${extra}`;
+  const them = sp.them === 'chon' ? 'chon' : isAddKind(sp.them) ? sp.them : null;
+  const addHref = (kind: string | null) => q(kind ? `&them=${kind}` : '');
 
   const sql = getSql();
   const now = new Date();
@@ -154,6 +157,10 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
       (a.path.startsWith('Tài sản') || a.path.startsWith('Nợ')),
   );
   const bookName = (id: number) => books.find((b) => b.id === id)?.name ?? '';
+  const personalBook = books.find((b) => b.code === 'personal');
+  const cashAccounts = accounts.filter(
+    (a) => !a.isPlaceholder && !a.hidden && a.type === 'asset' && a.currency !== null && ['bank', 'cash', 'wallet'].includes(a.subtype) && a.bookId === personalBook?.id,
+  );
 
   return (
     <>
@@ -169,6 +176,17 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
         ]}
       >
         <div className="col-1-8 stack" style={{ gap: 48 }}>
+          <AddPanel
+            them={them}
+            businessOnly={view === 'business'}
+            href={addHref}
+            accounts={accounts}
+            personalBookId={personalBook?.id}
+            parents={parents}
+            bookLabel={(a) => (view === 'all' ? `${bookName(a.bookId)} · ` : '')}
+            cashAccounts={cashAccounts}
+            asOf={asOf}
+          />
           {shown.map((book) => (
             <section key={book.id} className="block">
               <div className="head">
@@ -256,7 +274,8 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
             <DepositsLoans
               sql={sql}
               asOf={asOf}
-              cashAccounts={accounts.filter((a) => !a.isPlaceholder && !a.hidden && a.type === 'asset' && a.currency !== null && ['bank', 'cash', 'wallet'].includes(a.subtype) && books.find((b) => b.id === a.bookId)?.code === 'personal')}
+              cashAccounts={cashAccounts}
+              addHref={addHref}
             />
           ) : null}
         </div>
@@ -282,36 +301,6 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
             </>
           )}
 
-          <div className="minor">
-            <div className="head">
-              <span className="head__title">Thêm tài khoản</span>
-            </div>
-            <ActionForm action={createAccountAction} submit="Thêm tài khoản" buttonClass="btn btn--ghost">
-              <label className="field">
-                <span className="meta">Nằm dưới</span>
-                <select name="parentId" className="input" required>
-                  {parents.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {view === 'all' ? `${bookName(p.bookId)} · ` : ''}
-                      {p.path.replace(/:/g, ' · ')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="meta">Tên, ví dụ Thẻ VIB hoặc Tiết kiệm 6T Techcombank</span>
-                <input name="name" className="input" required />
-              </label>
-              <label className="field">
-                <span className="meta">Loại tiền</span>
-                <select name="currency" className="input num" defaultValue="VND">
-                  <option value="VND">VND</option>
-                  <option value="USD">USD</option>
-                  <option value="">Nhiều loại</option>
-                </select>
-              </label>
-            </ActionForm>
-          </div>
         </aside>
       </Frame>
     </>
