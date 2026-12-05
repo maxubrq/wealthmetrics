@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Fragment, Suspense } from 'react';
-import { addAssertionAction, setHiddenAction, setOpeningAction, updateAccountAction } from '../actions';
+import { addAssertionAction, removeAccountAction, setHiddenAction, setOpeningAction, updateAccountAction } from '../actions';
 import { AddPanel, isAddKind } from './AddForms';
 import { DepositsLoans } from './DepositsLoans';
 import { ActionForm } from '@/src/components/ActionForm';
@@ -289,6 +289,7 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
               hasPostings={(counts.get(selected.id) ?? 0) > 0}
               asOf={asOf}
               balance={selected.currency ? (bal.get(`${selected.id}|${selected.currency}`) ?? new Decimal(0)) : null}
+              view={view}
               key={selected.id}
             />
           ) : (
@@ -324,6 +325,7 @@ function AccountPanel({
   hasPostings,
   asOf,
   balance,
+  view,
 }: {
   account: Account;
   bookName: string;
@@ -332,6 +334,7 @@ function AccountPanel({
   asOf: string;
   /** Ledger balance in the account's own currency today; null for multi-currency accounts. */
   balance: Decimal | null;
+  view: View;
 }) {
   const card = account.subtype === 'card';
   const limit = account.creditLimit === null ? null : new Decimal(account.creditLimit);
@@ -484,6 +487,17 @@ function AccountPanel({
           <input type="hidden" name="accountId" value={account.id} />
           <input type="hidden" name="hidden" value={account.hidden ? 'false' : 'true'} />
         </ActionForm>
+        {!hasPostings && !account.isPlaceholder && (account.type === 'asset' || account.type === 'liability') ? (
+          <ActionForm
+            action={removeAccountAction}
+            submit="Xoá tài khoản"
+            buttonClass="btn btn--ghost"
+            confirm={`Xoá ${account.name}? Chỉ xoá được tài khoản chưa từng có bút toán; tạo lại cùng tên thì dùng lại tài khoản này.`}
+          >
+            <input type="hidden" name="accountId" value={account.id} />
+            <input type="hidden" name="book" value={view} />
+          </ActionForm>
+        ) : null}
       </div>
     </>
   );

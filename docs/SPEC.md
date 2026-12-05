@@ -39,16 +39,18 @@ Ví dụ, rút 5 triệu tiền mặt từ Techcombank:
 
 ## Cây tài khoản mẫu
 
-Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán, tài khoản cha chỉ để cộng dồn. Được thêm, đổi tên, sửa ngân hàng (`institution`, dùng để gán sao kê vào đúng tài khoản), ẩn và hiện lại. Đổi loại tiền chỉ khi tài khoản chưa có bút toán. Không ẩn tài khoản còn số dư khác 0. Không xoá tài khoản.
+Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán, tài khoản cha chỉ để cộng dồn. Được thêm, đổi tên, sửa ngân hàng (`institution`, dùng để gán sao kê vào đúng tài khoản), ẩn và hiện lại. Đổi loại tiền chỉ khi tài khoản chưa có bút toán. Không ẩn tài khoản còn số dư khác 0. Xoá chỉ cho tài khoản lá thuộc Tài sản hoặc Nợ chưa từng có bút toán (kể cả bút toán đã đảo) và không gắn với gì (sổ tiết kiệm, khoản vay, lô đầu tư, quy tắc, khoản định kỳ, sao kê, số dư sao kê, ngân sách, đề xuất trong Hộp duyệt), không phải Cho vay:Dự phòng (chốt 05/12/2026). Xoá là đánh dấu `removed_at`, không xoá dòng trong database (role chạy app không có quyền DELETE): tài khoản biến khỏi mọi màn hình và danh sách, thông tin ngân hàng bị xoá để sao kê không gán nhầm, database từ chối mọi posting mới vào nó. Thêm lại tài khoản cùng tên dưới cùng nhóm thì dùng lại dòng đó. Tài khoản đã có bút toán chỉ ẩn được.
 
 **Thêm theo nhu cầu** (chốt 05/12/2026). Màn Tài khoản có một nút "+ Thêm", hỏi trước "thêm gì", rồi mở đúng form cho loại đó:
 
 - Tài khoản ngân hàng, ví, tiền mặt: lá dưới Tài sản:Tiền; tên, ngân hàng, loại (ngân hàng/ví/tiền mặt), loại tiền, số dư hiện có.
 - Sổ tiết kiệm có kỳ hạn: form mở sổ (lãi suất, kỳ hạn, cách trả lãi, tái tục).
+- Chứng chỉ tiền gửi giữ tới hạn: cùng form và cùng cơ chế với sổ tiết kiệm có kỳ hạn (lãi dồn tích, đáo hạn, rút trước hạn), chỉ khác nhãn và gợi ý tên.
+- Trái phiếu, chứng chỉ tiền gửi chuyển nhượng: form khai mã (mã, tên, tổ chức phát hành, mệnh giá, lãi coupon %/năm, số lần trả lãi mỗi năm 1/2/4/12, ngày phát hành, ngày đáo hạn, cơ sở tính ngày, đồng yết giá) và lệnh mua đầu tiên (tài khoản đầu tư, số lượng, giá mua, phí, lãi dồn tích trả cho bên bán nếu mua giữa kỳ, ngày mua, tiền từ đâu hoặc mua từ trước), cùng một giao dịch. Mã đã có thì không khai lại; mua thêm và bán ở màn Đầu tư.
 - Khoản gửi rút linh hoạt: form mở sổ chế độ nhập lãi tay, chỉ hỏi tên, ngân hàng, số tiền, ngày gửi, tiền từ đâu.
 - Thẻ tín dụng: lá dưới Nợ:Thẻ tín dụng; tên, ngân hàng, loại tiền, hạn mức (tuỳ chọn), dư nợ hiện tại. Hạn mức lưu ở `accounts.credit_limit` (≥ 0, cùng loại tiền với thẻ), sửa được sau; màn Tài khoản hiện hạn mức và phần còn được chi = hạn mức − dư nợ (âm thì đỏ).
 - Khoản vay nợ: lá dưới Nợ:Vay; tên, loại tiền, dư nợ hiện tại.
-- Khoản cho vay: form cho vay.
+- Khoản cho vay: form cho vay; lịch trả chọn một lần cuối kỳ, gốc đều, niên kim, hoặc lịch riêng (nhập từng kỳ: ngày, gốc, lãi; tổng gốc phải bằng số cho vay).
 - Đầu tư: chuyển sang màn Đầu tư.
 - Tài sản khác (nhà, xe, cổ phần, bảo hiểm…): lá dưới nhóm chọn; tên, loại tiền, giá trị hiện tại.
 - Tài khoản khác: form chung (chọn nhóm cha), dùng cho sổ Kinh doanh và các trường hợp còn lại.
@@ -107,7 +109,7 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | Bảng | Giữ gì | Cột chính |
 | --- | --- | --- |
 | `books` | Sổ Cá nhân, Kinh doanh | name, base_currency |
-| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg), credit_limit (hạn mức thẻ tín dụng, tuỳ chọn) |
+| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg), credit_limit (hạn mức thẻ tín dụng, tuỳ chọn), removed_at (đã xoá, chỉ tài khoản chưa dùng) |
 | `transactions` | Phần đầu bút toán | book_id, occurred_on, recorded_at, status (draft/posted), description, payee, source, idempotency_key, reverses_id |
 | `postings` | Các dòng của bút toán | transaction_id, account_id, amount `numeric(28,8)`, commodity, cost_amount + cost_commodity (khi mua tài sản), lot_id, category_id, memo |
 | `commodities` | VND, USD, mã CK, ccq, trái phiếu, coin, vàng | code, kind (fiat/stock/etf/fund/bond/crypto/metal/other), decimals, quote (đồng yết giá; trống với fiat), unit, price_provider + provider_symbol; với bond thêm face_value, coupon_rate, coupon_freq, issued_on, matures_on, issuer, day_count |
@@ -220,7 +222,7 @@ Lãi/lỗ đã thực hiện = giá bán gộp − giá vốn; phí và thuế b
 | Hoàn nhập khi thu được | Cho vay:Dự phòng + / Thu nhập:Hoàn nhập dự phòng − | Tài sản ròng tăng; chi phí kỳ trước không bị sửa |
 | Xoá nợ | Cho vay:Dự phòng + / Cho vay:[Người vay] −; phần vượt dự phòng ghi Chi phí:Dự phòng nợ khó đòi + | Khoản vay đóng |
 
-Lãi cho vay ghi khi thực thu, không dồn tích. Lịch trả sinh từ `repayment` (một lần cuối kỳ, gốc đều, niên kim) hoặc nhập tay; trạng thái "đúng hạn / trễ n ngày" tính từ lịch và số đã thu luỹ kế (gốc trước, rồi lãi), không lưu. Lãi cho vay của cá nhân có thể chịu thuế TNCN (thu nhập từ đầu tư vốn); mức cụ thể đưa vào `tax_rules`.
+Lãi cho vay ghi khi thực thu, không dồn tích. Lịch trả sinh từ `repayment` (một lần cuối kỳ, gốc đều, niên kim) hoặc nhập tay; khoản đang mở đổi được lịch cho phần còn nợ ("Đổi lịch trả": tổng gốc các kỳ mới bằng dư nợ hiện tại, phần đã thu giữ nguyên, lịch cũ vẫn lưu); trạng thái "đúng hạn / trễ n ngày" tính từ lịch và số đã thu luỹ kế (gốc trước, rồi lãi), không lưu. Lãi cho vay của cá nhân có thể chịu thuế TNCN (thu nhập từ đầu tư vốn); mức cụ thể đưa vào `tax_rules`.
 
 **Tách thay đổi tài sản ròng** thành ba phần, cộng lại đúng tổng tới từng đơn vị đồng báo cáo:
 

@@ -11,6 +11,7 @@ import {
   addBalanceAssertion,
   approveProposal,
   openAccount,
+  removeAccount,
   createRecurringRule,
   importStatement,
   setBudget,
@@ -205,6 +206,20 @@ export async function updateAccountAction(_: FormState, form: FormData): Promise
     });
     return `Đã lưu ${a.path.replace(/:/g, ' · ')}`;
   });
+}
+
+/** Remove an account that was never used (SPEC: marked removed, never deleted), then leave its panel. */
+export async function removeAccountAction(_: FormState, form: FormData): Promise<FormState> {
+  await requireAuth();
+  const book = str(form, 'book');
+  try {
+    await removeAccount(getSql(), int(form, 'accountId'));
+  } catch (e) {
+    if (e instanceof LedgerError) return { error: e.message };
+    console.error(e);
+    return { error: 'Lỗi không mong đợi; xem log máy chủ.' };
+  }
+  redirect(`/tai-khoan?book=${book === 'business' || book === 'all' ? book : 'personal'}`);
 }
 
 export async function setHiddenAction(_: FormState, form: FormData): Promise<FormState> {

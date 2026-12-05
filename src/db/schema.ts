@@ -131,6 +131,8 @@ export const accounts = pgTable(
     costMethod: costMethod('cost_method'),
     /** Credit cards: the bank's limit, in the account's currency. Null means not entered. */
     creditLimit: money('credit_limit'),
+    /** Set when an account that never had postings is removed (SPEC: no row is deleted). */
+    removedAt: timestamp('removed_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

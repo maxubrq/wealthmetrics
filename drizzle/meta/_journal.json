@@ -78,6 +78,13 @@
       "when": 1796459448620,
       "tag": "0010_credit_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796460176911,
+      "tag": "0011_removed_account",
+      "breakpoints": true
     }
   ]
 }

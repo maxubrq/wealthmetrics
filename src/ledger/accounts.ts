@@ -1,4 +1,4 @@
-import type { Tx } from '@/src/db/client';
+import type { Sql, Tx } from '@/src/db/client';
 import { LedgerError, translateDbError } from './errors';
 import { Decimal } from './money';
 import type { Account, AccountSubtype, Book, BookCode } from './types';
@@ -36,7 +36,7 @@ export async function listAccounts(sql: Tx, opts: { bookId?: number } = {}): Pro
     select id, book_id as "bookId", parent_id as "parentId", name, type, subtype, currency, institution,
            is_placeholder as "isPlaceholder", hidden, sort_order as "sortOrder", credit_limit::text as "creditLimit"
     from wm_accounts
-    ${opts.bookId === undefined ? sql`` : sql`where book_id = ${opts.bookId}`}
+    where removed_at is null ${opts.bookId === undefined ? sql`` : sql`and book_id = ${opts.bookId}`}
     order by book_id, sort_order, id`;
   return withPaths(rows);
 }
@@ -95,6 +95,8 @@ export async function createAccount(sql: Tx, input: NewAccount): Promise<Account
     from wm_accounts where id = ${input.parentId}`;
   if (!parent) throw new LedgerError('not_found', `parent account ${input.parentId} not found`);
   checkLimit(input.creditLimit, input.subtype ?? parent.subtype);
+  const revived = await reviveRemoved(sql, parent, name, input);
+  if (revived) return revived;
   try {
     const [row] = await sql<{ id: number }[]>`
       insert into wm_accounts (book_id, parent_id, name, type, subtype, currency, institution, opened_on, credit_limit, sort_order)
@@ -110,6 +112,61 @@ export async function createAccount(sql: Tx, input: NewAccount): Promise<Account
     if (typeof e === 'object' && e && 'code' in e && (e as { code: string }).code === '23505') {
       throw new LedgerError('invalid_input', `đã có tài khoản "${name}" ở đây`, { cause: e });
     }
+    return translateDbError(e);
+  }
+}
+
+/** Adding a name that was removed under the same parent brings that row back (SPEC: rows are never deleted). */
+async function reviveRemoved(sql: Tx, parent: Pick<AccountRow, 'id' | 'bookId' | 'subtype'>, name: string, input: NewAccount): Promise<Account | null> {
+  const [old] = await sql<{ id: number; subtype: AccountSubtype }[]>`
+    select id, subtype from wm_accounts
+    where book_id = ${parent.bookId} and parent_id = ${parent.id} and name = ${name} and removed_at is not null`;
+  if (!old) return null;
+  if (old.subtype !== (input.subtype ?? parent.subtype)) {
+    throw new LedgerError('invalid_input', `"${name}" từng là một loại tài khoản khác ở đây: đặt tên khác`);
+  }
+  await sql`
+    update wm_accounts set removed_at = null, currency = ${input.currency ?? null}, institution = ${input.institution ?? null},
+      credit_limit = ${input.creditLimit?.toFixed() ?? null}
+    where id = ${old.id}`;
+  const acc = (await listAccounts(sql, { bookId: parent.bookId })).find((a) => a.id === old.id);
+  if (!acc) throw new Error('account vanished after revive');
+  return acc;
+}
+
+/** Where an account may still be referenced; any match means it was used and cannot be removed. */
+const REFERENCES = (sql: Tx, id: number) => sql`
+  select exists (select 1 from wm_postings where account_id = ${id})
+      or exists (select 1 from wm_deposits where ${id} in (account_id, receivable_account_id, payout_account_id))
+      or exists (select 1 from wm_loans where account_id = ${id})
+      or exists (select 1 from wm_lots where account_id = ${id})
+      or exists (select 1 from wm_balance_assertions where account_id = ${id})
+      or exists (select 1 from wm_budgets where account_id = ${id})
+      or exists (select 1 from wm_imports where account_id = ${id})
+      or exists (select 1 from wm_raw_events where account_id = ${id})
+      or exists (select 1 from wm_match_rules where ${id} in (account_id, counter_account_id))
+      or exists (select 1 from wm_recurring_rules where ${id} in (account_id, counter_account_id))
+      or exists (select 1 from wm_proposals q, jsonb_array_elements(q.postings) x where (x ->> 'accountId')::bigint = ${id})
+    as used`;
+
+/**
+ * Remove an asset or liability leaf that was never used (SPEC "Cây tài khoản mẫu"): it leaves every
+ * list, loses its institution so statements cannot land on it, and Postgres refuses new postings.
+ * The row stays; adding the same name under the same parent brings it back.
+ */
+export async function removeAccount(sql: Sql, id: number): Promise<void> {
+  try {
+    await sql.begin(async (tx) => {
+      const acc = (await listAccounts(tx)).find((a) => a.id === id);
+      if (!acc) throw new LedgerError('not_found', `không có tài khoản ${id}`);
+      if (acc.isPlaceholder) throw new LedgerError('invalid_input', 'không xoá nhóm tài khoản');
+      if (acc.type !== 'asset' && acc.type !== 'liability') throw new LedgerError('invalid_input', 'chỉ xoá được tài khoản tài sản hoặc nợ');
+      if (acc.path === 'Tài sản:Cho vay:Dự phòng') throw new LedgerError('invalid_input', 'tài khoản dự phòng do app dùng, không xoá được');
+      const [ref] = await REFERENCES(tx, id);
+      if (ref?.used) throw new LedgerError('invalid_input', 'tài khoản đã có bút toán hoặc đang được dùng: chỉ ẩn được');
+      await tx`update wm_accounts set removed_at = now(), institution = null where id = ${id}`;
+    });
+  } catch (e) {
     return translateDbError(e);
   }
 }
