@@ -23,3 +23,4 @@ export * from './decomposition';
 export * from './portfolio';
 export * from './forecast';
 export * from './goals';
+export * from './quick-entry';
