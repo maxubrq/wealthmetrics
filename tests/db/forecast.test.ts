@@ -47,6 +47,8 @@ describe('forecast', () => {
     expect(f.band).toBeNull();
     expect(f.months.map((m) => m.month)).toEqual(['2026-12-01']);
     expect(endOfYear('2026-12-05')).toBe('2026-12-31');
+    expect(endOfYear('2026-12-30')).toBe('2026-12-31');
+    expect(endOfYear('2026-12-31')).toBe('2027-12-31');
   });
 
   it('known items land in their month: deposit interest at maturity', async () => {

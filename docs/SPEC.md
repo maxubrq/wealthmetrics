@@ -289,7 +289,7 @@ Chuyển nội bộ: hai dòng ở hai tài khoản của mình, cùng loại ti
 
 **Khoản định kỳ** khai một lần với mẫu bút toán và lịch lặp; đến hạn tạo đề xuất trong Hộp duyệt, giao dịch nhập vào khớp (cùng tài khoản, cùng số tiền, ngày trong ±3 ngày so với hạn) thì gắn vào đề xuất đó, không tạo đề xuất thứ hai.
 
-**Dự báo 31/12** cho mỗi tháng còn lại: thực nhận dự kiến (trung bình 3 tháng × tốc độ tăng trung vị 6 tháng) + khoản định kỳ và khoản lớn đã biết + chi biến động (trung bình 6 tháng). Giá đầu tư giữ nguyên trừ khi đặt giả định. Dải thấp–cao từ dao động thực 6 tháng. Bấm vào thấy đủ thành phần.
+**Dự báo 31/12** cho mỗi tháng còn lại: thực nhận dự kiến (trung bình 3 tháng × tốc độ tăng trung vị 6 tháng) + khoản định kỳ và khoản lớn đã biết + chi biến động (trung bình 6 tháng). Giá đầu tư giữ nguyên trừ khi đặt giả định. Dải thấp–cao từ dao động thực 6 tháng. Bấm vào thấy đủ thành phần. Đúng ngày 31/12 thì đích dự báo chuyển sang 31/12 năm sau (chốt 05/12/2026).
 
 Chốt 05/12/2026, áp dụng cho tới khi giai đoạn 2b xong và sổ đủ dài:
 

@@ -38,7 +38,11 @@ export interface Forecast {
   missingRates: string[];
 }
 
-export const endOfYear = (today: IsoDate): IsoDate => `${today.slice(0, 4)}-12-31`;
+/** 31/12 of this year; on 31/12 itself, 31/12 of next year (a 0-day forecast says nothing). */
+export const endOfYear = (today: IsoDate): IsoDate => {
+  const year = today.slice(0, 4);
+  return `${today.endsWith('-12-31') ? addMonths(`${year}-01-01` as IsoDate, 12).slice(0, 4) : year}-12-31` as IsoDate;
+};
 
 export async function forecast(sql: Tx, opts: { today: IsoDate; to: IsoDate; display: string }): Promise<Forecast> {
   const { today, to, display } = opts;
