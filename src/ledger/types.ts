@@ -36,6 +36,8 @@ export interface Account {
   isPlaceholder: boolean;
   hidden: boolean;
   sortOrder: number;
+  /** Credit cards only: the bank's limit in the account's currency, as a decimal string. */
+  creditLimit: string | null;
 }
 
 export interface Book {

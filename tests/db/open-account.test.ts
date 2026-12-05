@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Decimal, balanceOf, openAccount } from '@/src/ledger';
+import { Decimal, balanceOf, listAccounts, openAccount, updateAccount } from '@/src/ledger';
 import { rejectsWith, setupTestDb } from '../helpers/db';
 import { loadFixture, type Fixture } from '../helpers/fixtures';
 
@@ -86,5 +86,31 @@ describe('openAccount (add by need)', () => {
     const [{ n } = { n: -1 }] = await db.sql<{ n: number }[]>`
       select count(*)::int as n from wm_accounts where name = 'Tranh'`;
     expect(n).toBe(0);
+  });
+
+  it('stores a card limit, lets the runtime role change it, and refuses a negative one', async () => {
+    const r = await openAccount(db.sql, {
+      parentId: fx.acc('personal', 'Nợ:Thẻ tín dụng').id,
+      name: 'Thẻ VIB',
+      currency: 'VND',
+      creditLimit: D('50000000'),
+      balance: D('12000000'),
+      asOf,
+    });
+    expect(r.account.creditLimit).toBe('50000000');
+    const edited = await updateAccount(db.sql, r.account.id, { creditLimit: D('80000000') });
+    expect(edited.creditLimit).toBe('80000000');
+    const cleared = await updateAccount(db.sql, r.account.id, { creditLimit: null });
+    expect(cleared.creditLimit).toBeNull();
+    await rejectsWith(updateAccount(db.sql, r.account.id, { creditLimit: D('-1') }), 'invalid_input');
+  });
+
+  it('refuses a limit on an account that is not a credit card', async () => {
+    await rejectsWith(
+      openAccount(db.sql, { parentId: fx.acc('personal', 'Tài sản:Tiền').id, name: 'Có hạn mức', currency: 'VND', creditLimit: D('1'), asOf }),
+      'invalid_input',
+    );
+    const bank = (await listAccounts(db.sql)).find((a) => a.path === 'Tài sản:Tiền:Techcombank')!;
+    await rejectsWith(updateAccount(db.sql, bank.id, { creditLimit: D('1') }), 'invalid_input');
   });
 });

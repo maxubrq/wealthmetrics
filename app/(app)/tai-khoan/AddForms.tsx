@@ -118,6 +118,10 @@ function KindForm({ kind, ...p }: { kind: AddKind } & Props) {
       return (
         <PlainForm parent={inPersonal('Nợ:Thẻ tín dụng')} asOf={p.asOf} balanceLabel="Dư nợ hiện tại" namePlaceholder="Tên thẻ, ví dụ Thẻ VIB Cash Back">
           <input name="institution" className="input" placeholder="Ngân hàng phát hành (để gán sao kê)" />
+          <label className="field">
+            <span className="meta">Hạn mức (tuỳ chọn), cùng loại tiền với thẻ</span>
+            <input name="creditLimit" className="input num" inputMode="decimal" placeholder="50.000.000" />
+          </label>
         </PlainForm>
       );
     case 'vay-no':

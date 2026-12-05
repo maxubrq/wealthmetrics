@@ -129,11 +129,14 @@ export const accounts = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     /** Investment accounts: how a sale picks its cost (phase 3a). Null means avg. */
     costMethod: costMethod('cost_method'),
+    /** Credit cards: the bank's limit, in the account's currency. Null means not entered. */
+    creditLimit: money('credit_limit'),
     createdAt: createdAt(),
   },
   (t) => [
     // NULLS NOT DISTINCT so two roots of the same name in one book also collide.
     unique('wm_accounts_book_parent_name_key').on(t.bookId, t.parentId, t.name).nullsNotDistinct(),
+    check('wm_accounts_credit_limit_chk', sql`${t.creditLimit} >= 0`),
     index('wm_accounts_parent_idx').on(t.parentId),
   ],
 );

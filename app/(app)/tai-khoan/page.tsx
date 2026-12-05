@@ -22,7 +22,7 @@ import {
   type ReconcileRow,
 } from '@/src/ledger';
 import { todayVN, timeVN } from '@/src/lib/dates';
-import { formatDate, formatShortDate, tableDecimals, unitOf } from '@/src/lib/format';
+import { formatDate, formatExact, formatShortDate, tableDecimals, unitOf } from '@/src/lib/format';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 type View = 'personal' | 'business' | 'all';
@@ -288,6 +288,7 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
               recs={selectedRecs}
               hasPostings={(counts.get(selected.id) ?? 0) > 0}
               asOf={asOf}
+              balance={selected.currency ? (bal.get(`${selected.id}|${selected.currency}`) ?? new Decimal(0)) : null}
               key={selected.id}
             />
           ) : (
@@ -322,13 +323,18 @@ function AccountPanel({
   recs,
   hasPostings,
   asOf,
+  balance,
 }: {
   account: Account;
   bookName: string;
   recs: ReconcileRow[];
   hasPostings: boolean;
   asOf: string;
+  /** Ledger balance in the account's own currency today; null for multi-currency accounts. */
+  balance: Decimal | null;
 }) {
+  const card = account.subtype === 'card';
+  const limit = account.creditLimit === null ? null : new Decimal(account.creditLimit);
   const real = isReconcilable(account);
   const commodityField = account.currency ? null : (
     <label className="field">
@@ -350,6 +356,23 @@ function AccountPanel({
           {bookName} · {account.currency ?? 'nhiều loại'}
         </span>
       </div>
+
+      {card && limit && balance && account.currency ? (
+        <div className="stack" style={{ gap: 4, marginBottom: 24 }}>
+          <div className="row">
+            <span>Hạn mức</span>
+            <Amount value={limit} commodity={account.currency} />
+          </div>
+          <div className="row">
+            <span>Dư nợ</span>
+            <Amount value={balance.negated()} commodity={account.currency} />
+          </div>
+          <div className="row row--total">
+            <span>Còn được chi</span>
+            <Amount value={limit.plus(balance)} commodity={account.currency} out={limit.plus(balance).isNegative()} strong />
+          </div>
+        </div>
+      ) : null}
 
       {real ? (
         <div className="stack">
@@ -435,6 +458,12 @@ function AccountPanel({
             <span className="meta">Ngân hàng, ví dụ Techcombank (dùng để gán sao kê)</span>
             <input name="institution" className="input" defaultValue={account.institution ?? ''} />
           </label>
+          {card ? (
+            <label className="field">
+              <span className="meta">Hạn mức, để trống nếu không nhập</span>
+              <input name="creditLimit" className="input num" inputMode="decimal" defaultValue={limit ? formatExact(limit, { decimals: limit.decimalPlaces() }) : ''} />
+            </label>
+          ) : null}
           {!hasPostings ? (
             <label className="field">
               <span className="meta">Loại tiền, chỉ đổi được khi chưa có bút toán</span>

@@ -80,6 +80,8 @@ export interface OpenAccountInput {
   subtype?: AccountSubtype;
   currency: string | null;
   institution?: string | null;
+  /** Credit cards only. */
+  creditLimit?: Decimal | null;
   /** What the account holds (asset) or owes (liability) today, as a positive number. Empty or 0: no entry. */
   balance?: Decimal;
   asOf: IsoDate;
@@ -101,6 +103,7 @@ export async function openAccount(sql: Sql, input: OpenAccountInput): Promise<{ 
       ...(input.subtype ? { subtype: input.subtype } : {}),
       currency: input.currency,
       institution: input.institution ?? null,
+      creditLimit: input.creditLimit ?? null,
     });
     if (!input.balance || input.balance.isZero()) return { account, openingId: null };
     const amount = account.type === 'liability' ? input.balance.negated() : input.balance;

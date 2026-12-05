@@ -1,5 +1,6 @@
 import type { Tx } from '@/src/db/client';
 import { LedgerError, translateDbError } from './errors';
+import { Decimal } from './money';
 import type { Account, AccountSubtype, Book, BookCode } from './types';
 
 interface AccountRow {
@@ -14,6 +15,7 @@ interface AccountRow {
   isPlaceholder: boolean;
   hidden: boolean;
   sortOrder: number;
+  creditLimit: string | null;
 }
 
 export async function listBooks(sql: Tx): Promise<Book[]> {
@@ -32,7 +34,7 @@ export async function getBook(sql: Tx, code: BookCode): Promise<Book> {
 export async function listAccounts(sql: Tx, opts: { bookId?: number } = {}): Promise<Account[]> {
   const rows = await sql<AccountRow[]>`
     select id, book_id as "bookId", parent_id as "parentId", name, type, subtype, currency, institution,
-           is_placeholder as "isPlaceholder", hidden, sort_order as "sortOrder"
+           is_placeholder as "isPlaceholder", hidden, sort_order as "sortOrder", credit_limit::text as "creditLimit"
     from wm_accounts
     ${opts.bookId === undefined ? sql`` : sql`where book_id = ${opts.bookId}`}
     order by book_id, sort_order, id`;
@@ -50,7 +52,7 @@ function withPaths(rows: AccountRow[]): Account[] {
   const walk = (parentId: number | null, prefix: string) => {
     for (const r of byParent.get(parentId) ?? []) {
       const path = prefix ? `${prefix}:${r.name}` : r.name;
-      out.push({ ...r, path });
+      out.push({ ...r, path, creditLimit: r.creditLimit === null ? null : new Decimal(r.creditLimit).toFixed() });
       walk(r.id, path);
     }
   };
@@ -74,6 +76,15 @@ export interface NewAccount {
   currency?: string | null;
   institution?: string | null;
   openedOn?: string | null;
+  /** Credit cards only (subtype 'card'). */
+  creditLimit?: Decimal | null;
+}
+
+/** A card limit is only for credit cards and never negative. */
+function checkLimit(limit: Decimal | null | undefined, subtype: AccountSubtype): void {
+  if (limit === undefined || limit === null) return;
+  if (subtype !== 'card') throw new LedgerError('invalid_input', 'chỉ thẻ tín dụng mới có hạn mức');
+  if (limit.isNegative()) throw new LedgerError('invalid_input', 'hạn mức không được âm');
 }
 
 /** Add a leaf account under a placeholder parent; book and type come from the parent. */
@@ -83,11 +94,12 @@ export async function createAccount(sql: Tx, input: NewAccount): Promise<Account
     select id, book_id as "bookId", type, subtype, is_placeholder as "isPlaceholder"
     from wm_accounts where id = ${input.parentId}`;
   if (!parent) throw new LedgerError('not_found', `parent account ${input.parentId} not found`);
+  checkLimit(input.creditLimit, input.subtype ?? parent.subtype);
   try {
     const [row] = await sql<{ id: number }[]>`
-      insert into wm_accounts (book_id, parent_id, name, type, subtype, currency, institution, opened_on, sort_order)
+      insert into wm_accounts (book_id, parent_id, name, type, subtype, currency, institution, opened_on, credit_limit, sort_order)
       values (${parent.bookId}, ${parent.id}, ${name}, ${parent.type}, ${input.subtype ?? parent.subtype},
-              ${input.currency ?? null}, ${input.institution ?? null}, ${input.openedOn ?? null},
+              ${input.currency ?? null}, ${input.institution ?? null}, ${input.openedOn ?? null}, ${input.creditLimit?.toFixed() ?? null},
               (select coalesce(max(sort_order) + 1, 0) from wm_accounts where parent_id = ${parent.id}))
       returning id`;
     if (!row) throw new Error('insert returned nothing');
@@ -115,6 +127,8 @@ export interface AccountPatch {
   /** Only while the account has no postings (Postgres also refuses a currency its postings break). */
   currency?: string | null;
   hidden?: boolean;
+  /** Credit cards only; null clears it. */
+  creditLimit?: Decimal | null;
 }
 
 /**
@@ -124,8 +138,9 @@ export interface AccountPatch {
  */
 export async function updateAccount(sql: Tx, id: number, patch: AccountPatch): Promise<Account> {
   const [cur] = await sql<AccountRow[]>`
-    select id, book_id as "bookId", currency, is_placeholder as "isPlaceholder" from wm_accounts where id = ${id}`;
+    select id, book_id as "bookId", subtype, currency, is_placeholder as "isPlaceholder" from wm_accounts where id = ${id}`;
   if (!cur) throw new LedgerError('not_found', `không có tài khoản ${id}`);
+  checkLimit(patch.creditLimit, cur.subtype);
 
   const name = patch.name === undefined ? undefined : checkName(patch.name);
   const institution = patch.institution === undefined ? undefined : patch.institution?.trim() || null;
@@ -153,7 +168,8 @@ export async function updateAccount(sql: Tx, id: number, patch: AccountPatch): P
         name = coalesce(${name ?? null}, name),
         institution = ${institution === undefined ? sql`institution` : institution},
         currency = ${currency === undefined ? sql`currency` : currency},
-        hidden = coalesce(${patch.hidden ?? null}::boolean, hidden)
+        hidden = coalesce(${patch.hidden ?? null}::boolean, hidden),
+        credit_limit = ${patch.creditLimit === undefined ? sql`credit_limit` : (patch.creditLimit?.toFixed() ?? null)}
       where id = ${id}`;
   } catch (e) {
     if (typeof e === 'object' && e && 'code' in e && (e as { code: string }).code === '23505') {

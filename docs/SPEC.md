@@ -46,7 +46,7 @@ Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán
 - Tài khoản ngân hàng, ví, tiền mặt: lá dưới Tài sản:Tiền; tên, ngân hàng, loại (ngân hàng/ví/tiền mặt), loại tiền, số dư hiện có.
 - Sổ tiết kiệm có kỳ hạn: form mở sổ (lãi suất, kỳ hạn, cách trả lãi, tái tục).
 - Khoản gửi rút linh hoạt: form mở sổ chế độ nhập lãi tay, chỉ hỏi tên, ngân hàng, số tiền, ngày gửi, tiền từ đâu.
-- Thẻ tín dụng: lá dưới Nợ:Thẻ tín dụng; tên, ngân hàng, loại tiền, dư nợ hiện tại.
+- Thẻ tín dụng: lá dưới Nợ:Thẻ tín dụng; tên, ngân hàng, loại tiền, hạn mức (tuỳ chọn), dư nợ hiện tại. Hạn mức lưu ở `accounts.credit_limit` (≥ 0, cùng loại tiền với thẻ), sửa được sau; màn Tài khoản hiện hạn mức và phần còn được chi = hạn mức − dư nợ (âm thì đỏ).
 - Khoản vay nợ: lá dưới Nợ:Vay; tên, loại tiền, dư nợ hiện tại.
 - Khoản cho vay: form cho vay.
 - Đầu tư: chuyển sang màn Đầu tư.
@@ -107,7 +107,7 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | Bảng | Giữ gì | Cột chính |
 | --- | --- | --- |
 | `books` | Sổ Cá nhân, Kinh doanh | name, base_currency |
-| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg) |
+| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg), credit_limit (hạn mức thẻ tín dụng, tuỳ chọn) |
 | `transactions` | Phần đầu bút toán | book_id, occurred_on, recorded_at, status (draft/posted), description, payee, source, idempotency_key, reverses_id |
 | `postings` | Các dòng của bút toán | transaction_id, account_id, amount `numeric(28,8)`, commodity, cost_amount + cost_commodity (khi mua tài sản), lot_id, category_id, memo |
 | `commodities` | VND, USD, mã CK, ccq, trái phiếu, coin, vàng | code, kind (fiat/stock/etf/fund/bond/crypto/metal/other), decimals, quote (đồng yết giá; trống với fiat), unit, price_provider + provider_symbol; với bond thêm face_value, coupon_rate, coupon_freq, issued_on, matures_on, issuer, day_count |

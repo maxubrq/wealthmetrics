@@ -187,6 +187,7 @@ export async function createAccountAction(_: FormState, form: FormData): Promise
       currency: str(form, 'currency') || null,
       institution: str(form, 'institution') || null,
       ...(optionalAmount(form, 'balance') ? { balance: amount(form, 'balance') } : {}),
+      ...(optionalAmount(form, 'creditLimit') ? { creditLimit: amount(form, 'creditLimit') } : {}),
       asOf: str(form, 'asOf') ? date(form, 'asOf') : todayVN(),
     });
     const where = account.path.replace(/:/g, ' · ');
@@ -200,6 +201,7 @@ export async function updateAccountAction(_: FormState, form: FormData): Promise
       name: str(form, 'name'),
       institution: str(form, 'institution') || null,
       ...(form.has('currency') ? { currency: str(form, 'currency') || null } : {}),
+      ...(form.has('creditLimit') ? { creditLimit: optionalAmount(form, 'creditLimit') ?? null } : {}),
     });
     return `Đã lưu ${a.path.replace(/:/g, ' · ')}`;
   });
