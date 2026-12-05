@@ -101,7 +101,7 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | `price_fetches` | Nhật ký adapter giá (chỉ ghi thêm) | provider, commodity, ok, rows, error, at |
 | `lots` | Lô mua đầu tư (chỉ ghi thêm) | account_id, commodity, acquired_on, quantity, unit_cost (gồm phí mua), trade_price, cost_commodity, transaction_id |
 | `lot_disposals` | Phần lô đã bán (chỉ ghi thêm) | lot_id, transaction_id, quantity, cost. Phần còn lại của lô = quantity − tổng đã bán (không tính bút toán đã đảo); không lưu cột remaining |
-| `deposits` | Điều khoản sổ tiết kiệm | account_id, receivable_account_id, payout_account_id, principal, currency, rate, day_count, opened_on, matures_on, interest_mode (at_maturity/periodic), period_months, rollover (none/principal/principal_interest), early_rate, previous_id, closed_on, close_kind |
+| `deposits` | Điều khoản sổ tiết kiệm | account_id, receivable_account_id, payout_account_id, principal, currency, rate, day_count, opened_on, matures_on, interest_mode (at_maturity/periodic/manual; manual: matures_on được trống, rollover = none), period_months, rollover (none/principal/principal_interest), early_rate, previous_id, closed_on, close_kind |
 | `loans` | Điều khoản cho vay | account_id, counterparty, principal, currency, rate, day_count, disbursed_on, repayment (bullet/equal_principal/annuity/custom), collateral, note, attachments, closed_on |
 | `loan_installments` | Lịch trả (chỉ ghi thêm) | loan_id, version, seq, due_on, principal, interest; lập lại lịch = version mới, version lớn nhất là lịch đang dùng |
 | `balance_assertions` | Số dư theo sao kê | account_id, on_date, amount, commodity |
@@ -188,6 +188,10 @@ Lãi/lỗ đã thực hiện = giá bán gộp − giá vốn; phí và thuế b
 - Kỳ trả lãi và ngày đáo hạn sinh đề xuất `schedule` trong Hộp duyệt: Tiền + / Phải thu lãi:[X] − (phần đã dồn) / Thu nhập − (phần từ cuối tháng trước tới ngày trả); đáo hạn thêm Sổ TK − gốc. Ghép với dòng sao kê khi tiền về.
 - Đáo hạn có tái tục: gốc (và lãi nếu chọn) ở lại tài khoản sổ tiết kiệm, tạo kỳ mới nối bằng `previous_id`.
 - Tất toán trước hạn ghi theo số tiền **thực nhận**: Tiền + thực nhận / Sổ TK − gốc / Phải thu lãi − toàn bộ phần đã dồn / Thu nhập ± phần chênh (thường là ghi nợ, vì chỉ hưởng lãi không kỳ hạn). Form gợi ý số tiền theo `early_rate`.
+- **Khoản gửi nhập lãi tay** (chốt 05/12/2026), cho khoản gửi rút linh hoạt và sổ có kỳ hạn mà công thức không khớp: `interest_mode = manual`, ngày đáo hạn không bắt buộc, không tái tục tự động. Cron không dồn lãi, không tạo lịch cho khoản này. Mỗi lần nhận lãi (bao nhiêu lần cũng được) ghi một bút toán: Nơi nhận (chính khoản gửi hoặc tài khoản nhận) + lãi ròng / Thu nhập:Lãi tiền gửi − lãi gộp / Chi phí:Phí và thuế đầu tư:Phí và thuế tiền gửi + phí và thuế (ngoài ngân sách). Nạp thêm, rút bớt là chuyển khoản thường. Đóng khoản gửi khi số dư về 0.
+    - Lãi ròng = tổng lãi gộp − phí − thuế của các lần ghi lãi (không tính bút toán đã đảo).
+    - % lãi ròng/năm = lãi ròng ÷ số dư bình quân theo ngày của tài khoản khoản gửi × 365 ÷ số ngày đã giữ (từ ngày gửi tới hôm nay hoặc ngày đóng). Nạp, rút giữa chừng được tính đúng nhờ số dư bình quân theo ngày.
+    - Dự báo: số dư hiện tại × % lãi ròng/năm thực × số ngày còn lại ÷ 365; chưa có lần ghi lãi nào thì tính 0 và ghi rõ.
 - Trái phiếu mua giữa kỳ: phần lãi dồn tích trả cho bên bán ghi vào Phải thu lãi, không vào giá vốn; coupon kỳ đó trừ phần này trước khi ghi thu nhập. Coupon tính trên số lượng nắm giữ từng ngày.
 
 **Cho vay** là tài sản, không phải chi tiêu:
@@ -287,7 +291,14 @@ Chuyển nội bộ: hai dòng ở hai tài khoản của mình, cùng loại ti
 
 **Dự báo 31/12** cho mỗi tháng còn lại: thực nhận dự kiến (trung bình 3 tháng × tốc độ tăng trung vị 6 tháng) + khoản định kỳ và khoản lớn đã biết + chi biến động (trung bình 6 tháng). Giá đầu tư giữ nguyên trừ khi đặt giả định. Dải thấp–cao từ dao động thực 6 tháng. Bấm vào thấy đủ thành phần.
 
-**Mục tiêu** (`goals`): chỉ số, mức, kỳ hạn. Đầu tiên: thực nhận ≥ $40.000/tháng.
+Chốt 05/12/2026, áp dụng cho tới khi giai đoạn 2b xong và sổ đủ dài:
+
+- **Thu nhập dự kiến** tạm lấy mọi khoản thu đã ghi sổ (tài khoản Thu nhập của cả hai sổ). Không tính các khoản đã nằm trong lịch hoặc trong định kỳ (lãi tiền gửi, lãi trái phiếu, lãi cho vay theo lịch, khoản định kỳ), để không đếm hai lần. Cặp Rút từ Kinh doanh / Rút về Cá nhân cũng không tính. Khi 2b có thực nhận, phần thực nhận cộng vào theo cùng công thức.
+- **Thiếu lịch sử**: chỉ dùng các tháng đã trọn trong sổ, tính từ tháng đầu tiên sau ngày số dư đầu kỳ. Trung bình 3 tháng hay 6 tháng lấy trên số tháng đang có (1 tháng thì dùng 1 tháng). Tốc độ tăng cần ít nhất 2 tháng; ít hơn thì coi bằng 0%. Tốc độ tăng (trung vị) kẹp trong ±30 %/tháng để vài tháng đột biến không đẩy dự báo đi quá xa; màn hình ghi khi đã kẹp. Không có tháng trọn nào thì phần thu nhập và chi biến động bằng 0, chỉ còn khoản đã biết. Màn hình ghi rõ "dựa trên N tháng".
+- **Tiền gửi tái tục** trong dự báo theo cài đặt của sổ (chỉ gốc, hoặc gốc + lãi), cùng lãi suất và kỳ hạn hiện tại.
+- **Dải thấp–cao** chỉ hiện khi có từ 3 tháng trọn trở lên; ít hơn thì ghi "chưa đủ dữ liệu cho dải".
+
+**Mục tiêu** (`goals`): chỉ số, mức, kỳ hạn. Đầu tiên: thực nhận ≥ $40.000/tháng. Chỉ số `net_take_home` chỉ bật khi giai đoạn 2b xong.
 
 ## Dashboard 5 giây
 
