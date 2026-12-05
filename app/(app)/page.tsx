@@ -218,7 +218,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
         <div className="span-all tiles">
           <RealisedTile month={asOf.slice(5, 7)} />
           <FlowTile flow={flow} asOf={asOf} display={display} />
-          <ForecastTile fc={fc} to={to} asOf={asOf} display={display} />
+          <ForecastTile fc={fc} to={to} asOf={asOf} display={display} missing={fc?.missingRates ?? flow?.missingRates ?? []} />
         </div>
       </Frame>
     </>
@@ -341,7 +341,7 @@ function FlowTile({ flow, asOf, display }: { flow: History | null; asOf: string;
   );
 }
 
-function ForecastTile({ fc, to, asOf, display }: { fc: Forecast | null; to: string; asOf: string; display: string }) {
+function ForecastTile({ fc, to, asOf, display, missing }: { fc: Forecast | null; to: string; asOf: string; display: string; missing: string[] }) {
   const dp = display === 'USD' ? 2 : 0;
   const href = display === 'USD' ? '/du-bao?ccy=USD' : '/du-bao';
   return (
@@ -367,10 +367,11 @@ function ForecastTile({ fc, to, asOf, display }: { fc: Forecast | null; to: stri
               : 'Chưa đủ dữ liệu cho dải'}
           </div>
           <div className="meta only-wide">Dựa trên {fc.basis.months} tháng</div>
+          {missing.length > 0 ? <div className="meta">Thiếu tỷ giá: {missing.join(', ')}</div> : null}
         </>
       ) : (
         <p className="empty" style={{ margin: 0 }}>
-          Chưa dự báo được: thiếu tỷ giá USD/VND.
+          Chưa dự báo được: thiếu tỷ giá{missing.length > 0 ? `: ${missing.join(', ')}` : ''}.
         </p>
       )}
     </Link>

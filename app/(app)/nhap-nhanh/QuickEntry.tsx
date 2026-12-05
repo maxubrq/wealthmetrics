@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { quickExpenseAction } from '../actions';
 
@@ -107,6 +108,9 @@ export function QuickEntry({
             </button>
           ))}
         </div>
+        <Link href="/so-cai/moi" className="meta">
+          Hạng mục khác…
+        </Link>
       </div>
 
       <label className="field">
