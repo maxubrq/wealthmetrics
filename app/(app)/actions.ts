@@ -371,7 +371,7 @@ export async function createDepositAction(_: FormState, form: FormData): Promise
       institution: str(form, 'institution') || null,
       currency: str(form, 'currency') || 'VND',
       principal: amount(form, 'principal'),
-      rate: percent(form, 'rate'),
+      ...(str(form, 'rate') ? { rate: percent(form, 'rate') } : {}),
       earlyRate: percent(form, 'earlyRate'),
       openedOn: date(form, 'openedOn'),
       ...(months ? { termMonths: int(form, 'termMonths') } : str(form, 'maturesOn') || !manual ? { maturesOn: date(form, 'maturesOn') } : {}),
@@ -394,7 +394,7 @@ export async function recordDepositInterestAction(_: FormState, form: FormData):
       ...(optionalAmount(form, 'fee') ? { fee: amount(form, 'fee') } : {}),
       ...(optionalAmount(form, 'tax') ? { tax: amount(form, 'tax') } : {}),
       into: str(form, 'into') === 'payout' ? 'payout' : 'deposit',
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: str(form, 'idempotencyKey'),
     });
     return `Đã ghi lãi (#${r.id})`;
   });

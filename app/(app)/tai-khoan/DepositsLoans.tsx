@@ -166,7 +166,7 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
           <>
             <details className="minor">
               <summary className="head__title">Ghi lãi khoản gửi nhập lãi tay</summary>
-              <ActionForm action={recordDepositInterestAction} submit="Ghi lãi" className="stack" buttonClass="btn btn--ghost">
+              <ActionForm action={recordDepositInterestAction} idempotent submit="Ghi lãi" className="stack" buttonClass="btn btn--ghost">
                 <select name="depositId" className="input">
                   {manualRows.map((m) => (
                     <option key={m.deposit.id} value={m.deposit.id}>

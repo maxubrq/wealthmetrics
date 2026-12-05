@@ -100,6 +100,12 @@ describe('manual-interest deposits', () => {
     await expect(createDeposit(db.sql, { name: 'Tái tục tay', currency: 'VND', principal: d('1'), openedOn: '2026-01-01', interestMode: 'manual', rollover: 'principal', payoutAccountId: tcb, funding: 'opening' })).rejects.toBeInstanceOf(LedgerError);
   });
 
+  it('requires a rate for fixed deposits; an explicit 0 is allowed', async () => {
+    const base = { name: 'Thiếu lãi', currency: 'VND', principal: d('1000000'), openedOn: '2026-01-01', termMonths: 6, payoutAccountId: tcb, funding: 'opening' as const };
+    await rejects(createDeposit(db.sql, base));
+    await expect(createDeposit(db.sql, { ...base, name: 'Lãi 0', rate: d('0') })).resolves.toBeDefined();
+  });
+
   it('closes only at zero balance, as early', async () => {
     await rejects(closeManualDeposit(db.sql, { depositId: dep.depositId, onDate: '2026-03-10' }));
     await recordTransaction(db.sql, {
