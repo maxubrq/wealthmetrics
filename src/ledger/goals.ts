@@ -4,7 +4,8 @@
  * and currency, reused by every goal that shares them).
  */
 import type { Sql, Tx } from '@/src/db/client';
-import { addDays, monthEnds } from './accrual';
+import { todayVN } from '@/src/lib/dates';
+import { addDays, addMonths, monthEnds } from './accrual';
 import { LedgerError } from './errors';
 import { forecast, monthlyHistory, type Forecast, type History } from './forecast';
 import { Decimal, toDb } from './money';
@@ -29,13 +30,14 @@ export interface Goal {
 /** The money figures of a savings_rate goal are shown in VND. */
 export const SAVINGS_CURRENCY = 'VND';
 
-function validate(g: Pick<Goal, 'metric' | 'target' | 'currency'>): void {
+function validate(g: Pick<Goal, 'metric' | 'target' | 'currency' | 'dueOn'>): void {
   if (g.metric === 'net_take_home') {
     throw new LedgerError('invalid_input', 'mục tiêu thực nhận chỉ bật ở giai đoạn 2b');
   }
   if (g.metric === 'savings_rate' ? g.currency !== null : g.currency === null) {
     throw new LedgerError('invalid_input', g.metric === 'savings_rate' ? 'tỷ lệ tiết kiệm không có đơn vị tiền' : 'thiếu đơn vị tiền của mục tiêu');
   }
+  if (g.dueOn > addMonths(todayVN(), 120)) throw new LedgerError('invalid_input', 'kỳ hạn tối đa 10 năm tới');
   if (g.target.isNegative()) throw new LedgerError('invalid_input', 'mức mục tiêu không âm');
   if (g.metric === 'savings_rate' && g.target.gt(1)) throw new LedgerError('invalid_input', 'tỷ lệ tiết kiệm tối đa 100 %');
 }
@@ -120,7 +122,7 @@ export function evaluateGoal(goal: Goal, inputs: GoalInputs): GoalProgress {
   switch (goal.metric) {
     case 'savings_rate': {
       const gap = goal.target.minus(current);
-      const perMonth = inputs.avgIncome ? goal.target.times(inputs.avgIncome) : null;
+      const perMonth = left > 0 && inputs.avgIncome ? goal.target.times(inputs.avgIncome) : null;
       if (current.gte(goal.target)) return out(gap, perMonth, 'reached');
       if (overdue) return out(gap, perMonth, 'overdue');
       if (inputs.projectedRate === null) return out(gap, perMonth, 'unknown');
@@ -182,26 +184,35 @@ export async function goalProgress(sql: Tx, opts: { today: IsoDate }): Promise<G
   const out: GoalProgress[] = [];
   for (const goal of goals) {
     const empty: GoalInputs = { today, current: null, forecastAtDue: null, projectedRate: null, projectedMonthlyNet: null, avgIncome: null };
+    // The forecast may fail (missing rate, due date beyond the limit) without taking the rest down.
+    const tryForecast = async (display: string) => {
+      try {
+        return await forecastFor(goal.dueOn, display);
+      } catch (e) {
+        if (e instanceof LedgerError) return null;
+        throw e;
+      }
+    };
     try {
       if (goal.metric === 'savings_rate') {
         const last = (await historyFor(SAVINGS_CURRENCY)).complete.slice(-3);
         const income = sum(last.map((m) => m.income));
-        const fc = await forecastFor(goal.dueOn, SAVINGS_CURRENCY);
+        const fc = await tryForecast(SAVINGS_CURRENCY);
         out.push(evaluateGoal(goal, {
           ...empty,
           current: income.isZero() ? null : sum(last.map((m) => m.net)).div(income),
           avgIncome: income.isZero() ? null : income.div(last.length),
-          projectedRate: projectedRate(fc),
+          projectedRate: fc ? projectedRate(fc) : null,
         }));
       } else {
         const display = goal.currency!;
         const nw = await netWorth(sql, { asOf: today, display, prices });
-        const fc = await forecastFor(goal.dueOn, display);
+        const fc = await tryForecast(display);
         out.push(evaluateGoal(goal, {
           ...empty,
           current: goal.metric === 'max_debt' ? nw.liabilities.abs() : nw.netWorth,
-          forecastAtDue: fc.center,
-          projectedMonthlyNet: monthlyNet(fc),
+          forecastAtDue: fc ? fc.center : null,
+          projectedMonthlyNet: fc ? monthlyNet(fc) : null,
         }));
       }
     } catch (e) {

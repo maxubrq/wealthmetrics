@@ -70,6 +70,17 @@ describe('goal CRUD', () => {
 });
 
 describe('goalProgress', () => {
+  it('a failed forecast keeps current, gap and per-month figures', async () => {
+    await invalid(createGoal(db.sql, { ...base, dueOn: '2040-01-01' }), '10 năm');
+    const [r] = await db.sql<{ id: number }[]>`
+      insert into wm_goals (name, metric, target, currency, due_on) values ('xa', 'net_worth', '1000000000', 'VND', '2040-01-01') returning id`;
+    const row = (await goalProgress(db.sql, { today: '2026-12-05' })).find((x) => x.goal.id === r!.id)!;
+    expect(row.current?.toFixed()).toBe('400000000');
+    expect(row.gap?.toFixed()).toBe('600000000');
+    expect(row.perMonth).not.toBeNull();
+    expect(row.status).toBe('unknown');
+  });
+
   it('returns one row per live goal with current figures', async () => {
     const before = (await listGoals(db.sql)).length;
     const nw = await createGoal(db.sql, { ...base, name: 'NW' });

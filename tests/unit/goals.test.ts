@@ -73,6 +73,12 @@ describe('evaluateGoal savings_rate', () => {
     const p = evaluateGoal(sr(), inputs({ current: d('0.2'), avgIncome: d('100000000'), projectedRate: d('0.29') }));
     expect(p.status).toBe('behind');
   });
+  it('overdue: no per-month figure', () => {
+    const p = evaluateGoal(sr({ dueOn: '2026-12-04' }), inputs({ current: d('0.2'), avgIncome: d('100000000'), projectedRate: d('0.5') }));
+    expect(p.status).toBe('overdue');
+    expect(p.monthsLeft).toBe(0);
+    expect(p.perMonth).toBeNull();
+  });
   it('unknown when nothing can be projected, reached still wins', () => {
     expect(evaluateGoal(sr(), inputs({ current: d('0.2'), projectedRate: null })).status).toBe('unknown');
     expect(evaluateGoal(sr(), inputs({ current: d('0.35'), projectedRate: null })).status).toBe('reached');
