@@ -197,7 +197,7 @@ export const PERSONAL: SeedBook = {
       children: [
         ...BUDGET_CATEGORIES.map((c) => leaf(c, 'expense')),
         leaf('Dự phòng nợ khó đòi', 'expense'),
-        group('Phí và thuế đầu tư', 'expense', [leaf('Phí giao dịch', 'expense'), leaf('Thuế bán chứng khoán', 'expense')]),
+        group('Phí và thuế đầu tư', 'expense', [leaf('Phí giao dịch', 'expense'), leaf('Thuế bán chứng khoán', 'expense'), leaf('Phí và thuế tiền gửi', 'expense')]),
       ],
     },
     {

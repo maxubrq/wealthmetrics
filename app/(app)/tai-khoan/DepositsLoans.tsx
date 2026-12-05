@@ -1,17 +1,37 @@
-import { closeDepositEarlyAction, createDepositAction, createLoanAction, loanAction } from '../actions';
+import { closeDepositEarlyAction, closeManualDepositAction, createDepositAction, createLoanAction, loanAction, recordDepositInterestAction } from '../actions';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
 import type { Tx } from '@/src/db/client';
-import { accruedToDate, earlyCloseSuggestion, installmentsOf, listDeposits, listLoans, loanStatus, type Account } from '@/src/ledger';
+import { accruedToDate, balanceOf, depositYield, earlyCloseSuggestion, installmentsOf, listDeposits, listLoans, loanStatus, type Account } from '@/src/ledger';
 import { formatDate, formatExact, formatPercent } from '@/src/lib/format';
 
-const MODE: Record<string, string> = { at_maturity: 'lãi cuối kỳ', periodic: 'lãi định kỳ' };
+const MODE: Record<string, string> = { at_maturity: 'lãi cuối kỳ', periodic: 'lãi định kỳ', manual: 'nhập lãi tay' };
 const ROLL: Record<string, string> = { none: 'không tái tục', principal: 'tái tục gốc', principal_interest: 'tái tục gốc và lãi' };
 const REPAY: Record<string, string> = { bullet: 'trả một lần', equal_principal: 'gốc đều', annuity: 'niên kim', custom: 'lịch riêng' };
+
+/** Net interest and net %/year of a manual-interest deposit, or a note when nothing is booked yet. */
+function ManualYield({ m }: { m: { deposit: { currency: string }; yield: Awaited<ReturnType<typeof depositYield>> } | undefined }) {
+  if (!m) return null;
+  const y = m.yield;
+  if (y.annualNetRate === null) return <span className="meta">chưa ghi lãi</span>;
+  return (
+    <>
+      <Amount value={y.net} commodity={m.deposit.currency} sign="always" />
+      <div className="meta num">{formatPercent(y.annualNetRate)}/năm ròng</div>
+    </>
+  );
+}
 
 /** Term deposits and money lent (SPEC "Lãi dồn tích", "Cho vay"): terms, status, and their forms. */
 export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf: string; cashAccounts: Account[] }) {
   const deposits = await listDeposits(sql, { open: true });
+  const manualRows = await Promise.all(
+    deposits
+      .filter((d) => d.interestMode === 'manual')
+      .map(async (d) => ({ deposit: d, yield: await depositYield(sql, d.id, asOf), balance: await balanceOf(sql, d.accountId, d.currency, asOf) })),
+  );
+  const manualById = new Map(manualRows.map((m) => [m.deposit.id, m]));
+  const fixedDeposits = deposits.filter((d) => d.interestMode !== 'manual');
   const loans = await listLoans(sql, { open: true });
   const loanRows = await Promise.all(loans.map(async (l) => ({ loan: l, status: await loanStatus(sql, l, asOf), count: (await installmentsOf(sql, l.id)).length })));
   const cashOptions = cashAccounts.map((a) => (
@@ -53,14 +73,19 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
                   <td>
                     <Amount value={d.principal} commodity={d.currency} />
                   </td>
-                  <td className="num">{formatPercent(d.rate)}</td>
+                  <td className="num">{d.interestMode === 'manual' ? '—' : formatPercent(d.rate)}</td>
                   <td className="left meta">
                     {MODE[d.interestMode]}
-                    {d.periodMonths ? ` ${d.periodMonths} tháng/lần` : ''} · {ROLL[d.rollover]}
+                    {d.periodMonths ? ` ${d.periodMonths} tháng/lần` : ''}
+                    {d.interestMode === 'manual' ? '' : ` · ${ROLL[d.rollover]}`}
                   </td>
-                  <td className="num">{formatDate(d.maturesOn)}</td>
+                  <td className="num">{d.maturesOn ? formatDate(d.maturesOn) : '—'}</td>
                   <td>
-                    <Amount value={accruedToDate(d, asOf)} commodity={d.currency} sign="always" />
+                    {manualById.get(d.id) ? (
+                      <ManualYield m={manualById.get(d.id)} />
+                    ) : (
+                      <Amount value={accruedToDate(d, asOf)} commodity={d.currency} sign="always" />
+                    )}
                   </td>
                 </tr>
               ))}
@@ -88,7 +113,7 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
             <div className="inline" style={{ gap: 12 }}>
               <label className="field" style={{ flex: 1 }}>
                 <span className="meta">Lãi suất %/năm</span>
-                <input name="rate" className="input num" inputMode="decimal" placeholder="6,2" required />
+                <input name="rate" className="input num" inputMode="decimal" placeholder="6,2 (bỏ trống nếu nhập lãi tay)" />
               </label>
               <label className="field" style={{ flex: 1 }}>
                 <span className="meta">Lãi rút trước hạn %/năm</span>
@@ -113,6 +138,7 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
               <select name="interestMode" className="input" style={{ flex: 1 }}>
                 <option value="at_maturity">Lãi cuối kỳ</option>
                 <option value="periodic">Lãi định kỳ</option>
+                <option value="manual">Nhập lãi tay (không kỳ hạn, không tái tục)</option>
               </select>
               <input name="periodMonths" className="input num" inputMode="numeric" placeholder="tháng/kỳ" style={{ flex: 1 }} />
             </div>
@@ -136,12 +162,62 @@ export async function DepositsLoans({ sql, asOf, cashAccounts }: { sql: Tx; asOf
             </label>
           </ActionForm>
         </details>
-        {deposits.length > 0 ? (
+        {manualRows.length > 0 ? (
+          <>
+            <details className="minor">
+              <summary className="head__title">Ghi lãi khoản gửi nhập lãi tay</summary>
+              <ActionForm action={recordDepositInterestAction} submit="Ghi lãi" className="stack" buttonClass="btn btn--ghost">
+                <select name="depositId" className="input">
+                  {manualRows.map((m) => (
+                    <option key={m.deposit.id} value={m.deposit.id}>
+                      {m.deposit.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="field">
+                  <span className="meta">Ngày nhận lãi</span>
+                  <input name="onDate" type="date" className="input num" defaultValue={asOf} required />
+                </label>
+                <label className="field">
+                  <span className="meta">Lãi gộp</span>
+                  <input name="gross" className="input num" inputMode="decimal" required />
+                </label>
+                <div className="inline" style={{ gap: 12 }}>
+                  <input name="fee" className="input num" inputMode="decimal" placeholder="Phí" style={{ flex: 1 }} />
+                  <input name="tax" className="input num" inputMode="decimal" placeholder="Thuế" style={{ flex: 1 }} />
+                </div>
+                <select name="into" className="input" defaultValue="deposit">
+                  <option value="deposit">Nhập vào khoản gửi</option>
+                  <option value="payout">Về tài khoản nhận</option>
+                </select>
+              </ActionForm>
+            </details>
+            <details className="minor">
+              <summary className="head__title">Đóng khoản gửi nhập lãi tay</summary>
+              <ActionForm action={closeManualDepositAction} submit="Đóng khoản gửi" className="stack" buttonClass="btn btn--ghost" confirm="Đóng khoản gửi? Chỉ đóng được khi số dư bằng 0.">
+                <select name="depositId" className="input">
+                  {manualRows
+                    .filter((m) => m.balance.isZero())
+                    .map((m) => (
+                      <option key={m.deposit.id} value={m.deposit.id}>
+                        {m.deposit.name}
+                      </option>
+                    ))}
+                </select>
+                <label className="field">
+                  <span className="meta">Ngày đóng</span>
+                  <input name="onDate" type="date" className="input num" defaultValue={asOf} required />
+                </label>
+              </ActionForm>
+            </details>
+          </>
+        ) : null}
+        {fixedDeposits.length > 0 ? (
           <details className="minor">
             <summary className="head__title">Tất toán trước hạn</summary>
             <ActionForm action={closeDepositEarlyAction} submit="Ghi tất toán" className="stack" buttonClass="btn btn--ghost" confirm="Tất toán trước hạn? Lãi đã dồn tích sẽ được điều chỉnh theo số thực nhận.">
               <select name="depositId" className="input">
-                {deposits.map((d) => (
+                {fixedDeposits.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name} · gợi ý hôm nay {formatExact(earlyCloseSuggestion(d, asOf))}
                   </option>

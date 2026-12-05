@@ -54,6 +54,16 @@ describe('day counts', () => {
 });
 
 describe('term deposits', () => {
+  it('manual-interest deposits are skipped by accrual and scheduling', async () => {
+    const dep = await createDeposit(db.sql, {
+      name: 'Tay', currency: 'VND', principal: d('50000000'), openedOn: '2026-01-10', interestMode: 'manual', payoutAccountId: tcb, funding: 'opening',
+    });
+    const before = (await listProposals(db.sql)).length;
+    await runSchedules(db.sql, '2026-06-30');
+    expect(await accruals(dep.receivableAccountId)).toEqual([]);
+    expect((await listProposals(db.sql)).length).toBe(before);
+  });
+
   it('month ends accrue interest, the maturity draft settles the rest and attaches to the bank line', async () => {
     const dep = await createDeposit(db.sql, {
       name: 'Sổ 6 tháng', currency: 'VND', principal: d('100000000'), rate: d('0.06'), openedOn: '2026-01-15', termMonths: 6,

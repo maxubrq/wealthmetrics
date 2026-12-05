@@ -15,12 +15,13 @@ import { LedgerError } from './errors';
 import { insertScheduled } from './inbox/scheduled';
 import { lockInbox, type ProposalLine } from './inbox/store';
 import { Decimal, dec, toDb } from './money';
-import { inTransaction, insertTransaction, type PostingInput } from './transactions';
+import { inTransaction, insertTransaction, type PostingInput, type RecordResult } from './transactions';
 import type { IsoDate } from './types';
 
 export const DEPOSIT_INCOME = 'Thu nhập:Lãi tiền gửi';
 export const DEPOSITS_PARENT = 'Tài sản:Tiền gửi có kỳ hạn';
 export const RECEIVABLE_PARENT = 'Tài sản:Phải thu lãi';
+export const DEPOSIT_FEE_ACCOUNT = 'Chi phí:Phí và thuế đầu tư:Phí và thuế tiền gửi';
 export const OPENING_EQUITY_PATH = 'Vốn chủ:Số dư đầu kỳ';
 
 export interface Deposit {
@@ -33,8 +34,9 @@ export interface Deposit {
   rate: Decimal;
   dayCount: DayCount;
   openedOn: IsoDate;
-  maturesOn: IsoDate;
-  interestMode: 'at_maturity' | 'periodic';
+  /** Null only for manual-interest deposits. */
+  maturesOn: IsoDate | null;
+  interestMode: 'at_maturity' | 'periodic' | 'manual';
   periodMonths: number | null;
   rollover: 'none' | 'principal' | 'principal_interest';
   earlyRate: Decimal;
@@ -62,7 +64,7 @@ export async function listDeposits(sql: Tx, opts: { open?: boolean } = {}): Prom
     select ${COLUMNS(sql)} from wm_deposits d join wm_accounts a on a.id = d.account_id
     join wm_commodities c on c.code = d.currency
     ${opts.open ? sql`where d.closed_on is null` : sql``}
-    order by d.matures_on, d.id`;
+    order by d.matures_on nulls last, d.id`;
   return rows.map(toDeposit);
 }
 
@@ -75,7 +77,7 @@ export async function getDeposit(sql: Tx, id: number): Promise<Deposit> {
 }
 
 export const depositPeriods = (d: Pick<Deposit, 'openedOn' | 'maturesOn' | 'interestMode' | 'periodMonths'>): Period[] =>
-  periods(d.openedOn, d.maturesOn, d.interestMode === 'periodic' ? d.periodMonths : null);
+  d.interestMode === 'manual' || !d.maturesOn ? [] : periods(d.openedOn, d.maturesOn, d.interestMode === 'periodic' ? d.periodMonths : null);
 
 /** Cumulative interest of a period through the end of `through` (capped at the period end). */
 const accrued = (d: Deposit, p: Period, through: IsoDate) => {
@@ -88,14 +90,14 @@ export interface NewDeposit {
   institution?: string | null;
   currency: string;
   principal: Decimal;
-  /** Annual rate as a fraction (0.06 = 6 %/năm). */
-  rate: Decimal;
+  /** Annual rate as a fraction (0.06 = 6 %/năm). Optional (0) for manual-interest deposits. */
+  rate?: Decimal;
   dayCount?: DayCount;
   openedOn: IsoDate;
   /** Either the maturity date or the term in months. */
   maturesOn?: IsoDate;
   termMonths?: number;
-  interestMode?: 'at_maturity' | 'periodic';
+  interestMode?: 'at_maturity' | 'periodic' | 'manual';
   periodMonths?: number | null;
   rollover?: 'none' | 'principal' | 'principal_interest';
   earlyRate?: Decimal;
@@ -107,11 +109,17 @@ export interface NewDeposit {
 /** Open a deposit: the two leaf accounts, the terms, and the entry that moves the principal in. */
 export async function createDeposit(sql: Sql, input: NewDeposit): Promise<{ depositId: number; accountId: number; receivableAccountId: number; transactionId: number }> {
   return inTransaction(sql, async (tx) => {
-    const maturesOn = input.maturesOn ?? (input.termMonths ? addMonths(input.openedOn, input.termMonths) : null);
-    if (!maturesOn || maturesOn <= input.openedOn) throw new LedgerError('invalid_input', 'thiếu kỳ hạn hoặc ngày đáo hạn không sau ngày gửi');
-    if (input.principal.lte(0)) throw new LedgerError('invalid_input', 'số tiền gửi phải lớn hơn 0');
-    if (input.rate.lt(0) || input.rate.gte(1)) throw new LedgerError('invalid_input', 'lãi suất là tỷ lệ năm, ví dụ 0,06 cho 6 %/năm');
     const mode = input.interestMode ?? 'at_maturity';
+    const manual = mode === 'manual';
+    const rate = input.rate ?? new Decimal(0);
+    const maturesOn = input.maturesOn ?? (input.termMonths ? addMonths(input.openedOn, input.termMonths) : null);
+    if (manual ? maturesOn !== null && maturesOn <= input.openedOn : !maturesOn || maturesOn <= input.openedOn) {
+      throw new LedgerError('invalid_input', 'thiếu kỳ hạn hoặc ngày đáo hạn không sau ngày gửi');
+    }
+    if (!manual && !input.rate) throw new LedgerError('invalid_input', 'thiếu lãi suất');
+    if (manual && (input.rollover ?? 'none') !== 'none') throw new LedgerError('invalid_input', 'khoản nhập lãi tay không tái tục tự động');
+    if (input.principal.lte(0)) throw new LedgerError('invalid_input', 'số tiền gửi phải lớn hơn 0');
+    if (rate.lt(0) || rate.gte(1)) throw new LedgerError('invalid_input', 'lãi suất là tỷ lệ năm, ví dụ 0,06 cho 6 %/năm');
     if (mode === 'periodic' && !(input.periodMonths && input.periodMonths > 0)) throw new LedgerError('invalid_input', 'trả lãi định kỳ cần số tháng mỗi kỳ');
 
     const parent = await accountByPath(tx, 'personal', DEPOSITS_PARENT);
@@ -123,7 +131,7 @@ export async function createDeposit(sql: Sql, input: NewDeposit): Promise<{ depo
       insert into wm_deposits (account_id, receivable_account_id, payout_account_id, principal, currency, rate, day_count,
                                opened_on, matures_on, interest_mode, period_months, rollover, early_rate)
       values (${account.id}, ${receivable.id}, ${input.payoutAccountId}, ${toDb(input.principal)}, ${input.currency},
-              ${input.rate.toFixed()}, ${input.dayCount ?? 'act365'}, ${input.openedOn}, ${maturesOn}, ${mode},
+              ${rate.toFixed()}, ${input.dayCount ?? 'act365'}, ${input.openedOn}, ${maturesOn}, ${mode},
               ${mode === 'periodic' ? input.periodMonths ?? null : null}, ${input.rollover ?? 'none'},
               ${(input.earlyRate ?? new Decimal(0)).toFixed()})
       returning id`;
@@ -166,6 +174,7 @@ export async function accrueDeposits(tx: Tx, upTo: IsoDate): Promise<number> {
   const income = await incomeAccount(tx);
   let n = 0;
   for (const d of await listDeposits(tx)) {
+    if (d.interestMode === 'manual') continue;
     for (const a of depositAccruals(d, upTo)) {
       if (a.amount.isZero()) continue;
       const r = await insertTransaction(tx, {
@@ -226,6 +235,7 @@ export async function scheduleDeposits(tx: Tx, today: IsoDate, horizonDays = 31)
   const until = addDays(today, horizonDays);
   let n = 0;
   for (const d of await listDeposits(tx, { open: true })) {
+    if (d.interestMode === 'manual') continue;
     for (const p of depositPeriods(d)) {
       if (p.end > until) break;
       const key = scheduleKeyOf(d, p);
@@ -247,6 +257,7 @@ export async function afterDepositApproved(tx: Tx, key: string): Promise<void> {
   const d = await getDeposit(tx, parseInt(m[1] ?? '0', 10));
   if (d.closedOn) return;
   const on = m[2] ?? d.maturesOn;
+  if (!on || !d.maturesOn) return;
   await tx`update wm_deposits set closed_on = ${on}, close_kind = ${d.rollover === 'none' ? 'matured' : 'rolled'} where id = ${d.id}`;
   if (d.rollover === 'none') return;
   const months = wholeMonths(d.openedOn, d.maturesOn);
@@ -284,7 +295,7 @@ export async function closeDepositEarly(sql: Sql, input: { depositId: number; on
     await lockInbox(tx);
     const d = await getDeposit(tx, input.depositId);
     if (d.closedOn) throw new LedgerError('invalid_input', `sổ ${d.name} đã đóng ngày ${d.closedOn}`);
-    if (input.onDate <= d.openedOn || input.onDate >= d.maturesOn) throw new LedgerError('invalid_input', 'ngày tất toán trước hạn phải nằm trong kỳ hạn');
+    if (!d.maturesOn || input.onDate <= d.openedOn || input.onDate >= d.maturesOn) throw new LedgerError('invalid_input', 'ngày tất toán trước hạn phải nằm trong kỳ hạn');
     if (input.received.lte(0)) throw new LedgerError('invalid_input', 'số tiền nhận phải lớn hơn 0');
     // Accruals through the month end before the closing day; nothing after it.
     await tx`update wm_deposits set closed_on = ${input.onDate}, close_kind = 'early' where id = ${d.id}`;
@@ -313,3 +324,104 @@ export async function closeDepositEarly(sql: Sql, input: { depositId: number; on
   });
 }
 
+
+async function manualDeposit(tx: Tx, id: number): Promise<Deposit> {
+  const d = await getDeposit(tx, id);
+  if (d.interestMode !== 'manual') throw new LedgerError('invalid_input', `sổ ${d.name} không nhập lãi tay`);
+  return d;
+}
+
+/**
+ * One interest receipt of a manual-interest deposit: destination + net / interest income − gross /
+ * deposit fee account + fee and tax (SPEC "Khoản gửi nhập lãi tay").
+ */
+export async function recordDepositInterest(
+  sql: Sql,
+  input: { depositId: number; onDate: IsoDate; gross: Decimal; fee?: Decimal; tax?: Decimal; into?: 'deposit' | 'payout'; idempotencyKey: string },
+): Promise<RecordResult> {
+  return inTransaction(sql, async (tx) => {
+    const d = await manualDeposit(tx, input.depositId);
+    const fee = input.fee ?? new Decimal(0);
+    const tax = input.tax ?? new Decimal(0);
+    if (!input.idempotencyKey.trim()) throw new LedgerError('invalid_input', 'thiếu khoá chống ghi trùng');
+    if (d.closedOn) throw new LedgerError('invalid_input', `sổ ${d.name} đã đóng ngày ${d.closedOn}`);
+    if (input.onDate < d.openedOn) throw new LedgerError('invalid_input', 'ngày nhận lãi trước ngày gửi');
+    if (input.gross.lte(0)) throw new LedgerError('invalid_input', 'lãi gộp phải lớn hơn 0');
+    if (fee.lt(0) || tax.lt(0)) throw new LedgerError('invalid_input', 'phí và thuế không được âm');
+    if (fee.plus(tax).gt(input.gross)) throw new LedgerError('invalid_input', 'phí và thuế vượt lãi gộp');
+    const net = input.gross.minus(fee).minus(tax);
+    const postings: PostingInput[] = [
+      { accountId: input.into === 'payout' ? d.payoutAccountId : d.accountId, amount: net, commodity: d.currency },
+      { accountId: await incomeAccount(tx), amount: input.gross.neg(), commodity: d.currency },
+    ];
+    if (fee.plus(tax).gt(0)) postings.push({ accountId: (await accountByPath(tx, 'personal', DEPOSIT_FEE_ACCOUNT)).id, amount: fee.plus(tax), commodity: d.currency });
+    if (net.isZero()) postings.shift();
+    return insertTransaction(tx, {
+      bookId: d.bookId,
+      occurredOn: input.onDate,
+      description: `Lãi tiền gửi ${d.name}`,
+      source: 'deposit_interest',
+      idempotencyKey: `deposit:${d.id}:interest:${input.idempotencyKey.trim()}`,
+      postings,
+    });
+  });
+}
+
+export interface DepositYield {
+  depositId: number;
+  gross: Decimal;
+  feesAndTax: Decimal;
+  net: Decimal;
+  days: number;
+  averageBalance: Decimal;
+  /** Null before any interest or when the average balance is 0. */
+  annualNetRate: Decimal | null;
+}
+
+/**
+ * Net yield of a manual-interest deposit through `asOf` (exclusive of the closing day when closed):
+ * interest receipts not reversed, over the balance weighted by the days it was held (end-of-day
+ * balance of each day in [opened_on, end)).
+ */
+export async function depositYield(sql: Tx, depositId: number, asOf: IsoDate): Promise<DepositYield> {
+  const d = await getDeposit(sql, depositId);
+  const end = d.closedOn && d.closedOn < asOf ? d.closedOn : asOf;
+  const n = Math.max(1, days(d.openedOn, end));
+  const rows = await sql<{ accountId: number; amount: string }[]>`
+    select p.account_id as "accountId", p.amount::text as amount
+    from wm_transactions t join wm_postings p on p.transaction_id = t.id
+    where t.status = 'posted' and t.source = 'deposit_interest' and t.idempotency_key like ${`deposit:${depositId}:%`}
+      and t.occurred_on <= ${asOf}
+      and not exists (select 1 from wm_transactions r where r.reverses_id = t.id and r.status = 'posted')`;
+  const incomeId = await incomeAccount(sql);
+  const feeId = (await accountByPath(sql, 'personal', DEPOSIT_FEE_ACCOUNT)).id;
+  let gross = new Decimal(0);
+  let fees = new Decimal(0);
+  for (const r of rows) {
+    if (r.accountId === incomeId) gross = gross.minus(r.amount);
+    else if (r.accountId === feeId) fees = fees.plus(r.amount);
+  }
+  const [w] = await sql<{ weighted: string }[]>`
+    with days as (select generate_series(${d.openedOn}::date, (${end}::date - 1), interval '1 day')::date as day)
+    select coalesce(sum((select coalesce(sum(p.amount), 0) from wm_postings p join wm_transactions t on t.id = p.transaction_id
+                         where t.status = 'posted' and p.account_id = ${d.accountId} and t.occurred_on <= days.day)), 0)::text as weighted
+    from days`;
+  const averageBalance = dec(w?.weighted ?? '0').div(n);
+  const net = gross.minus(fees);
+  const annualNetRate = gross.isZero() || averageBalance.isZero() ? null : net.div(averageBalance).times(365).div(n);
+  return { depositId, gross, feesAndTax: fees, net, days: n, averageBalance, annualNetRate };
+}
+
+/** Close a manual-interest deposit once its balance is zero. */
+export async function closeManualDeposit(sql: Sql, input: { depositId: number; onDate: IsoDate }): Promise<void> {
+  await inTransaction(sql, async (tx) => {
+    const d = await manualDeposit(tx, input.depositId);
+    if (d.closedOn) throw new LedgerError('invalid_input', `sổ ${d.name} đã đóng ngày ${d.closedOn}`);
+    const [b] = await tx<{ total: string }[]>`
+      select coalesce(sum(p.amount), 0)::text as total from wm_postings p join wm_transactions t on t.id = p.transaction_id
+      where t.status = 'posted' and p.account_id = ${d.accountId}`;
+    if (!dec(b?.total ?? '0').isZero()) throw new LedgerError('invalid_input', `sổ ${d.name} còn số dư, rút hết trước khi đóng`);
+    const kind = d.maturesOn && input.onDate >= d.maturesOn ? 'matured' : 'early';
+    await tx`update wm_deposits set closed_on = ${input.onDate}, close_kind = ${kind} where id = ${d.id}`;
+  });
+}

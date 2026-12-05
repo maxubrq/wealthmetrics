@@ -31,6 +31,8 @@ import {
   revalue,
   createDeposit,
   closeDepositEarly,
+  closeManualDeposit,
+  recordDepositInterest,
   createLoan,
   collectLoan,
   provisionLoan,
@@ -362,6 +364,8 @@ export async function createDepositAction(_: FormState, form: FormData): Promise
   return run(async () => {
     const from = str(form, 'from');
     const months = str(form, 'termMonths');
+    const mode = str(form, 'interestMode');
+    const manual = mode === 'manual';
     const r = await createDeposit(getSql(), {
       name: str(form, 'name'),
       institution: str(form, 'institution') || null,
@@ -370,14 +374,36 @@ export async function createDepositAction(_: FormState, form: FormData): Promise
       rate: percent(form, 'rate'),
       earlyRate: percent(form, 'earlyRate'),
       openedOn: date(form, 'openedOn'),
-      ...(months ? { termMonths: int(form, 'termMonths') } : { maturesOn: date(form, 'maturesOn') }),
-      interestMode: str(form, 'interestMode') === 'periodic' ? 'periodic' : 'at_maturity',
-      periodMonths: str(form, 'periodMonths') ? int(form, 'periodMonths') : null,
-      rollover: (['principal', 'principal_interest'] as const).find((x) => x === str(form, 'rollover')) ?? 'none',
+      ...(months ? { termMonths: int(form, 'termMonths') } : str(form, 'maturesOn') || !manual ? { maturesOn: date(form, 'maturesOn') } : {}),
+      interestMode: manual ? 'manual' : mode === 'periodic' ? 'periodic' : 'at_maturity',
+      periodMonths: !manual && str(form, 'periodMonths') ? int(form, 'periodMonths') : null,
+      rollover: manual ? 'none' : (['principal', 'principal_interest'] as const).find((x) => x === str(form, 'rollover')) ?? 'none',
       payoutAccountId: int(form, 'payoutAccountId'),
       funding: from === 'opening' ? 'opening' : { accountId: Number.parseInt(from, 10) },
     });
     return `Đã mở sổ (#${r.transactionId})`;
+  });
+}
+
+export async function recordDepositInterestAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const r = await recordDepositInterest(getSql(), {
+      depositId: int(form, 'depositId'),
+      onDate: date(form, 'onDate'),
+      gross: amount(form, 'gross'),
+      ...(optionalAmount(form, 'fee') ? { fee: amount(form, 'fee') } : {}),
+      ...(optionalAmount(form, 'tax') ? { tax: amount(form, 'tax') } : {}),
+      into: str(form, 'into') === 'payout' ? 'payout' : 'deposit',
+      idempotencyKey: crypto.randomUUID(),
+    });
+    return `Đã ghi lãi (#${r.id})`;
+  });
+}
+
+export async function closeManualDepositAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await closeManualDeposit(getSql(), { depositId: int(form, 'depositId'), onDate: date(form, 'onDate') });
+    return 'Đã đóng khoản gửi';
   });
 }
 
