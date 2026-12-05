@@ -101,6 +101,11 @@ async function bondItems(tx: Tx, today: IsoDate, to: IsoDate): Promise<Raw[]> {
     const h = await holdingOf(tx, pos.accountId, pos.code);
     if (quantityAt(h, today).lte(0)) continue;
     const b = await bondTerms(tx, pos.code);
+    // Interest bought with the bond (source 'trade', see tradedInterest in bonds.ts) is not subtracted
+    // from the coupon-date stub, because the cron's income line is coupon - (accrued + bought) and the
+    // bought part is already a receivable, not income: the stub below is accrued-in-period beyond the
+    // last month end, which equals that income line for a bond bought with its interest (tested). It
+    // differs only for a bond bought without paying the accrued interest, i.e. a data-entry gap.
     const push = (on: IsoDate, amount: Decimal) => {
       if (on > today && on <= to && !amount.isZero()) out.push({ on, source: 'bond', refId: pos.accountId, label: `Lãi ${pos.code}`, amount, commodity: b.quote, netWorth: true });
     };

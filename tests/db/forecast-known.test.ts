@@ -1,11 +1,19 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  accrueBonds,
+  bondPositions,
+  bondReceivable,
+  bondScheduleLines,
+  bondTerms,
+  buy,
+  couponPeriods,
   createAccount,
   createDeposit,
   createLoan,
   createRecurringRule,
   Decimal,
   depositYield,
+  ensureInstrument,
   PriceBook,
   recordDepositInterest,
   setOpeningBalance,
@@ -70,6 +78,15 @@ beforeAll(async () => {
   ids.card = await createRecurringRule(db.sql, {
     name: 'Trả thẻ ABC', accountId: tcb, counterAccountId: card.id, amount: d('-5000000'), freq: 'monthly', startOn: '2026-09-20',
   });
+
+  // Bond: 100 x 100.000 face, 8 %, semi-annual, issued 01/07/2026, bought at par on 01/10/2026 with the 92 days of interest
+  // since 01/07 paid to the seller: 800.000 x 92 / 365 = 201.643,8 -> 201.644.
+  await ensureInstrument(db.sql, {
+    code: 'TP27', name: 'Trái phiếu mẫu', kind: 'bond', quote: 'VND',
+    bond: { faceValue: d('100000'), couponRate: d('0.08'), couponFreq: 2, issuedOn: '2026-07-01', maturesOn: '2027-07-01' },
+  });
+  ids.bondAcc = (await createAccount(db.sql, { parentId: fx.acc('personal', 'Tài sản:Đầu tư').id, name: 'TK TP27', subtype: 'investment' })).id;
+  await buy(db.sql, { accountId: ids.bondAcc, cashAccountId: tcb, commodity: 'TP27', quantity: d('100'), price: d('100000'), occurredOn: '2026-10-01', accruedInterest: { amount: d('201644'), receivableAccountId: await bondReceivable(db.sql, ids.bondAcc as number, 'TP27') } });
 
   const prices = await PriceBook.load(db.sql, TODAY);
   const r = await knownItems(db.sql, { today: TODAY, to: TO, display: 'VND', prices });
@@ -145,6 +162,34 @@ describe('known scheduled items', () => {
     expect(fresh).toHaveLength(1);
     expect(fresh[0]?.[1]).toContain('chưa ghi lãi');
     expect(fresh[0]?.[3]).toBe('0');
+  });
+
+  it('bond: month-end lines equal what accrueBonds posts, the coupon-date line equals the coupon income', async () => {
+    // 100 x 100.000 x 8 % = 800.000 a year, act365, held since 01/10. Cumulative A(L) = 800.000 x days / 365:
+    // period 1 (01/07 -> 01/01): 30/11 = 61 days -> 133.698,6 -> 133.699; coupon day 01/01 = 92 days -> 201.643,8 -> 201.644.
+    // The coupon is 403.288 (184 days) = 201.644 bought + 133.699 accrued + 67.945 income, so the stub is the income line.
+    // 31/12 is not a point (the payment settles the last day): stub 01/01 = 201.644 - 133.699 = 67.945 (same as bondScheduleLines).
+    // Period 2 (01/01 -> 01/07): 31/01 = 31 days -> 67.945; 28/02 = 59 days -> 129.315,07 -> 129.315, entry 61.370;
+    // 31/03 = 90 days -> 197.260,27 -> 197.260, entry 67.945.
+    const got = rows(ids.bondAcc as number, 'bond').map((r) => [r[0], r[2], r[3]]);
+    expect(got).toEqual([
+      ['2027-01-01', '67945', '67945'],
+      ['2027-01-31', '67945', '67945'],
+      ['2027-02-28', '61370', '61370'],
+      ['2027-03-31', '67945', '67945'],
+    ]);
+    // Cross-check against the cron's own figures.
+    await accrueBonds(db.sql, TO);
+    const booked = await db.sql<{ on: string; amount: string }[]>`
+      select t.occurred_on::text as on, p.amount::text as amount from wm_postings p join wm_transactions t on t.id = p.transaction_id
+      where t.source = 'accrual' and t.idempotency_key like ${`bond:${ids.bondAcc}:TP27:%`} and p.amount > 0 and t.occurred_on > ${TODAY}
+      order by t.occurred_on`;
+    expect(booked.map((b) => [b.on, new Decimal(b.amount).toFixed()])).toEqual([['2027-01-31', '67945'], ['2027-02-28', '61370'], ['2027-03-31', '67945']]);
+    const pos = (await bondPositions(db.sql)).find((x) => x.accountId === ids.bondAcc);
+    const terms = await bondTerms(db.sql, 'TP27');
+    const lines = await bondScheduleLines(db.sql, pos as NonNullable<typeof pos>, terms, couponPeriods(terms)[0] as NonNullable<ReturnType<typeof couponPeriods>[0]>);
+    const incomeLine = lines.find((l) => l.accountId === fx.acc('personal', 'Thu nhập:Lãi trái phiếu').id);
+    expect(new Decimal(incomeLine?.amount ?? '0').neg().toFixed()).toBe('67945');
   });
 
   it('principal lines net to zero, and items are sorted by date then source', () => {
