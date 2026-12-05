@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { closeDepositEarlyAction, closeManualDepositAction, loanAction, recordDepositInterestAction } from '../actions';
+import { closeDepositEarlyAction, closeManualDepositAction, loanAction, recordDepositInterestAction, rescheduleLoanAction } from '../actions';
+import { RescheduleFields } from './ScheduleRows';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
 import type { Tx } from '@/src/db/client';
@@ -257,6 +258,16 @@ export async function DepositsLoans({ sql, asOf, cashAccounts, addHref }: { sql:
                 <span className="meta">Ngày</span>
                 <input name="onDate" type="date" className="input num" defaultValue={asOf} required />
               </label>
+            </ActionForm>
+          </details>
+        ) : null}
+        {loanRows.length > 0 ? (
+          <details className="minor">
+            <summary className="head__title">Đổi lịch trả</summary>
+            <ActionForm action={rescheduleLoanAction} submit="Lưu lịch mới" className="stack" buttonClass="btn btn--ghost">
+              <RescheduleFields
+                loans={loanRows.map(({ loan, status }) => ({ id: loan.id, name: loan.counterparty, outstanding: status.outstanding.toFixed(), currency: loan.currency }))}
+              />
             </ActionForm>
           </details>
         ) : null}

@@ -11,6 +11,7 @@ import {
   addBalanceAssertion,
   approveProposal,
   openAccount,
+  rescheduleLoan,
   addBond,
   removeAccount,
   createRecurringRule,
@@ -492,7 +493,8 @@ export async function closeDepositEarlyAction(_: FormState, form: FormData): Pro
 export async function createLoanAction(_: FormState, form: FormData): Promise<FormState> {
   return run(async () => {
     const from = str(form, 'from');
-    const repayment = (['bullet', 'equal_principal', 'annuity'] as Repayment[]).find((x) => x === str(form, 'repayment')) ?? 'bullet';
+    const repayment = (['bullet', 'equal_principal', 'annuity', 'custom'] as Repayment[]).find((x) => x === str(form, 'repayment')) ?? 'bullet';
+    const custom = repayment === 'custom';
     const r = await createLoan(getSql(), {
       counterparty: str(form, 'counterparty'),
       currency: str(form, 'currency') || 'VND',
@@ -500,13 +502,38 @@ export async function createLoanAction(_: FormState, form: FormData): Promise<Fo
       rate: percent(form, 'rate'),
       disbursedOn: date(form, 'disbursedOn'),
       repayment,
-      count: str(form, 'count') ? int(form, 'count') : 1,
-      periodMonths: int(form, 'periodMonths'),
+      ...(custom
+        ? { installments: scheduleRows(form) }
+        : { count: str(form, 'count') ? int(form, 'count') : 1, periodMonths: int(form, 'periodMonths') }),
       collateral: str(form, 'collateral') || null,
       note: str(form, 'note') || null,
       from: from === 'opening' ? 'opening' : { accountId: Number.parseInt(from, 10) },
     });
     return `Đã ghi khoản cho vay (#${r.transactionId})`;
+  });
+}
+
+/** The instalment lines of ScheduleRows (dueOn / schedPrincipal / schedInterest); blank lines are skipped. */
+function scheduleRows(form: FormData): { dueOn: string; principal: Decimal; interest: Decimal }[] {
+  const dues = form.getAll('dueOn').map(String);
+  const principals = form.getAll('schedPrincipal').map(String);
+  const interests = form.getAll('schedInterest').map(String);
+  const out: { dueOn: string; principal: Decimal; interest: Decimal }[] = [];
+  dues.forEach((dueOn, k) => {
+    const p = (principals[k] ?? '').trim();
+    const i = (interests[k] ?? '').trim();
+    if (!dueOn && !p && !i) return;
+    if (!isIsoDate(dueOn)) throw new LedgerError('invalid_input', `kỳ ${k + 1}: thiếu ngày đến hạn`);
+    out.push({ dueOn, principal: p ? parseUserAmount(p) : new Decimal(0), interest: i ? parseUserAmount(i) : new Decimal(0) });
+  });
+  return out;
+}
+
+/** A new schedule for what a loan still owes (SPEC "Cho vay": "Đổi lịch trả"). */
+export async function rescheduleLoanAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await rescheduleLoan(getSql(), int(form, 'loanId'), scheduleRows(form), todayVN());
+    return 'Đã đổi lịch trả';
   });
 }
 

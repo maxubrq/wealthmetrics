@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { addBondAction, createAccountAction, createDepositAction, createLoanAction } from '../actions';
+import { RepaymentFields } from './ScheduleRows';
 import { ActionForm } from '@/src/components/ActionForm';
 import { MANAGED_PARENTS, type Account } from '@/src/ledger';
 
@@ -344,21 +345,7 @@ function LoanForm({ cashOptions, asOf }: { cashOptions: ReactNode; asOf: string 
           <input name="disbursedOn" type="date" className="input num" defaultValue={asOf} required />
         </label>
       </div>
-      <select name="repayment" className="input">
-        <option value="bullet">Trả một lần cuối kỳ</option>
-        <option value="equal_principal">Gốc đều mỗi kỳ</option>
-        <option value="annuity">Niên kim (trả đều)</option>
-      </select>
-      <div className="inline" style={{ gap: 12 }}>
-        <label className="field" style={{ flex: 1 }}>
-          <span className="meta">Số kỳ</span>
-          <input name="count" className="input num" inputMode="numeric" defaultValue="1" />
-        </label>
-        <label className="field" style={{ flex: 1 }}>
-          <span className="meta">Tháng mỗi kỳ (một lần: cả kỳ hạn)</span>
-          <input name="periodMonths" className="input num" inputMode="numeric" defaultValue="12" required />
-        </label>
-      </div>
+      <RepaymentFields />
       <input name="collateral" className="input" placeholder="Tài sản bảo đảm (nếu có)" />
       <input name="note" className="input" placeholder="Ghi chú, nơi lưu giấy vay" />
       <label className="field">
