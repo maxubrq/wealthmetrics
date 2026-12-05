@@ -195,7 +195,7 @@ export async function accrueDeposits(tx: Tx, upTo: IsoDate): Promise<number> {
 }
 
 /** Interest of a period, what month ends booked of it, and the rest. */
-function settlement(d: Deposit, p: Period): { total: Decimal; booked: Decimal; rest: Decimal } {
+export function settlement(d: Deposit, p: Period): { total: Decimal; booked: Decimal; rest: Decimal } {
   const total = interest(d.principal, d.rate, d.dayCount, p.start, p.end, d.decimals);
   const points = accrualPoints(p, p.end);
   const last = points.at(-1);
