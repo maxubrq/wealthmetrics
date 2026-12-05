@@ -21,3 +21,4 @@ export * from './schedules';
 export * from './loans';
 export * from './decomposition';
 export * from './portfolio';
+export * from './forecast';
