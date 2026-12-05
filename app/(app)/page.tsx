@@ -5,6 +5,7 @@ import { setRateAction } from './actions';
 import { ActionForm } from '@/src/components/ActionForm';
 import { Amount } from '@/src/components/Amount';
 import { FitNumber } from '@/src/components/FitNumber';
+import { Snapshot } from '@/src/components/Snapshot';
 import { Frame, FrameSkeleton, NewEntryButton, TopBar } from '@/src/components/Shell';
 import { getSql } from '@/src/db/client';
 import {
@@ -28,7 +29,7 @@ import {
   type NetWorth,
 } from '@/src/ledger';
 import { todayVN, timeVN } from '@/src/lib/dates';
-import { formatDate, formatExact, formatPercent, formatShortDate, unitOf } from '@/src/lib/format';
+import { formatCompact, formatDate, formatExact, formatPercent, formatShortDate, unitOf } from '@/src/lib/format';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -102,10 +103,17 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
   ];
   const unit = unitOf(display);
   const stamp = `${formatDate(asOf)} ${timeVN(now)}`;
+  const snapshot = {
+    at: now.toISOString(),
+    netWorth: nw ? { text: formatExact(nw.netWorth), unit } : null,
+    takeHome: null, // no revenue source until phase 2b
+    forecast: fc ? { text: formatExact(fc.center, { decimals: display === 'USD' ? 2 : 0 }), unit, to } : null,
+  };
   const empty = nw !== null && nw.assetAccounts + nw.liabilityAccounts === 0;
 
   return (
     <>
+      <Snapshot value={snapshot} />
       <TopBar active="overview" right={<><CurrencySwitch display={display} /><NewEntryButton /></>} />
       <Frame
         title="Tổng quan"
@@ -136,7 +144,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
             <span className="meta num">{stamp}</span>
           </div>
 
-          <div style={{ marginTop: 48 }}>
+          <div className="nw-figure" style={{ marginTop: 48 }}>
             {nw ? (
               <FitNumber text={formatExact(nw.netWorth)} unit={unit} out={nw.netWorth.isNegative()} />
             ) : (
@@ -146,8 +154,10 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
             )}
           </div>
 
+          {change ? <PhoneChange change={change} display={display} /> : null}
+
           {nw ? (
-            <div className="inline" style={{ gap: 48, marginTop: 24, alignItems: 'flex-start' }}>
+            <div className="inline nw-parts" style={{ gap: 48, marginTop: 24, alignItems: 'flex-start' }}>
               <div>
                 <div className="meta">Tài sản</div>
                 <Amount value={nw.assets} decimals={0} />
@@ -156,7 +166,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
                 <div className="meta">Nợ</div>
                 <Amount value={nw.liabilities} decimals={0} out={nw.liabilities.isNegative()} />
               </div>
-              <div>
+              <div className="only-wide">
                 <div className="meta">Nợ / tài sản</div>
                 <span className="num">
                   {nw.assets.isPositive() ? formatPercent(nw.liabilities.abs().div(nw.assets)) : '—'}
@@ -171,7 +181,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
           ) : null}
         </section>
 
-        <section className="col-9-12 block block--side" aria-labelledby="fx-title">
+        <section className="col-9-12 block block--side only-wide" aria-labelledby="fx-title">
           {change ? <ChangeBlock change={change} display={display} other={sp.so === 'nam' ? '' : 'nam'} /> : null}
           <div className={change ? 'head minor' : 'head'}>
             <span id="fx-title" className="head__title">
@@ -215,6 +225,20 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
         </div>
       </Frame>
     </>
+  );
+}
+
+/** Phone only: the change since the reference date as one line (amount, percent, date). */
+function PhoneChange({ change, display }: { change: Decomposition; display: string }) {
+  const dp = display === 'USD' ? 2 : 0;
+  return (
+    <div className="only-phone inline phone-change">
+      <Amount value={change.change} decimals={dp} sign="always" out={change.change.isNegative()} />
+      {change.start.isPositive() ? (
+        <span className="num tag">{formatPercent(change.change.div(change.start.toDecimalPlaces(dp)), { sign: 'always' })}</span>
+      ) : null}
+      <span className="meta">so với {formatShortDate(change.from)}</span>
+    </div>
   );
 }
 
@@ -272,7 +296,7 @@ function FlowTile({ flow, asOf, display }: { flow: History | null; asOf: string;
   const dp = display === 'USD' ? 2 : 0;
   const cur = flow?.current;
   return (
-    <section className="tile tile--side" aria-labelledby="flow-title">
+    <section className="tile tile--side only-wide" aria-labelledby="flow-title">
       <div className="head">
         <span id="flow-title" className="head__title">
           Dòng tiền tháng {monthNo(asOf)}
@@ -314,7 +338,10 @@ function ForecastTile({ fc, to, asOf, display }: { fc: Forecast | null; to: stri
         <span id="fc-title" className="head__title">
           Dự báo {formatDate(to)}
         </span>
-        <span className="meta num">{days(asOf, to)} ngày nữa</span>
+        <span className="meta num only-wide">{days(asOf, to)} ngày nữa</span>
+        <span className="meta num only-phone">
+          {fc?.band ? `dải ±${formatCompact(fc.band.high.minus(fc.band.low).div(2))}` : 'chưa đủ dữ liệu'}
+        </span>
       </div>
       {fc ? (
         <>
@@ -322,12 +349,12 @@ function ForecastTile({ fc, to, asOf, display }: { fc: Forecast | null; to: stri
             <span className={`num figure${fc.center.isNegative() ? ' out' : ''}`}>{formatExact(fc.center, { decimals: dp })}</span>
             <span className="num quiet">{unitOf(display)}</span>
           </div>
-          <div className="meta num" style={{ marginTop: 12 }}>
+          <div className="meta num only-wide" style={{ marginTop: 12 }}>
             {fc.band
               ? `Dải ${formatExact(fc.band.low, { decimals: dp })} – ${formatExact(fc.band.high, { decimals: dp })}`
               : 'Chưa đủ dữ liệu cho dải'}
           </div>
-          <div className="meta">Dựa trên {fc.basis.months} tháng</div>
+          <div className="meta only-wide">Dựa trên {fc.basis.months} tháng</div>
         </>
       ) : (
         <p className="empty" style={{ margin: 0 }}>

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BottomNavLinks } from './BottomNavLinks';
 
 export type Tab = 'overview' | 'ledger' | 'accounts' | 'investments' | 'budget' | 'goals';
 
@@ -92,5 +93,14 @@ export function FrameSkeleton({ active, title }: { active: Tab; title: string })
         </div>
       </Frame>
     </>
+  );
+}
+
+/** Phone bottom bar (visible at 640 px and below): four screens and the quick expense button. */
+export function BottomNav() {
+  return (
+    <nav className="bottomnav" aria-label="Điều hướng nhanh">
+      <BottomNavLinks />
+    </nav>
   );
 }

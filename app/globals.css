@@ -866,3 +866,121 @@ select {
     border-top: 1px solid var(--hairline);
   }
 }
+
+/* ---------- Phone (640 px and below): bottom bar, trimmed Overview, quick expense ---------- */
+
+.only-phone,
+.bottomnav {
+  display: none;
+}
+
+.quick__cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick__cat {
+  min-width: 0;
+}
+
+.quick__submit {
+  justify-content: center;
+  width: 100%;
+}
+
+.quick__status {
+  min-height: 24px;
+}
+
+@media (max-width: 640px) {
+  .only-wide {
+    display: none;
+  }
+  .only-phone {
+    display: flex;
+  }
+
+  /* The bottom bar replaces the fixed tab strip of the tablet layout. */
+  .topbar__nav {
+    display: none;
+  }
+  body {
+    padding-bottom: 64px;
+  }
+  .frame {
+    min-height: calc(100svh - var(--topbar) - 64px);
+  }
+  .frame__body {
+    row-gap: 24px;
+    padding-bottom: 24px;
+  }
+
+  .bottomnav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 64px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr) 64px;
+    align-items: stretch;
+    background: var(--paper);
+    border-top: 1px solid var(--hairline);
+    font-size: var(--t-meta);
+    line-height: var(--lh-meta);
+    z-index: 10;
+  }
+  .bottomnav__link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-2);
+    text-decoration: none;
+    border-top: 2px solid transparent;
+    margin-top: -1px;
+  }
+  .bottomnav__link[aria-current='page'] {
+    color: var(--ink);
+    font-weight: var(--w-strong);
+    border-top-color: var(--ink);
+  }
+  .bottomnav__add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 24px;
+    line-height: 24px;
+    text-decoration: none;
+  }
+
+  .nw-parts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 !important;
+    margin-top: 16px !important;
+    border-top: 1px solid var(--hairline);
+  }
+  .nw-parts > div {
+    padding: 12px 0;
+  }
+  .nw-parts > div:nth-child(2) {
+    padding-left: 16px;
+    border-left: 1px solid var(--hairline);
+  }
+  .nw-figure {
+    margin-top: 16px !important;
+  }
+  .phone-change {
+    gap: 8px;
+    align-items: baseline;
+    margin-top: 8px;
+  }
+  .frame__foot {
+    display: none;
+  }
+}

@@ -19,6 +19,7 @@ import {
   updateProposal,
   parseUserAmount,
   recordTransaction,
+  recordQuickExpense,
   reverseTransaction,
   setManualRate,
   setAssumption,
@@ -506,5 +507,19 @@ export async function archiveGoalAction(_: FormState, form: FormData): Promise<F
   return run(async () => {
     await updateGoal(getSql(), int(form, 'id'), { archived: true });
     return 'Đã lưu trữ';
+  });
+}
+
+/** The 3-tap phone entry: one expense, dated today, paid from one account. Replaying a key returns the first entry. */
+export async function quickExpenseAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await recordQuickExpense(getSql(), {
+      amount: parseUserAmount(str(form, 'amount')),
+      categoryAccountId: int(form, 'categoryAccountId'),
+      payAccountId: int(form, 'payAccountId'),
+      occurredOn: todayVN(),
+      idempotencyKey: str(form, 'idempotencyKey'),
+    });
+    return 'Đã ghi';
   });
 }
