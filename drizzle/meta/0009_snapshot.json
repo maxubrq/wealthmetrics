@@ -1,0 +1,3340 @@
+{
+  "id": "7e7a1a60-8153-4a93-8f37-eec25cb192b0",
+  "prevId": "79b9aa38-ff30-445c-889d-a5e5aa7316b0",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.wm_accounts": {
+      "name": "wm_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_accounts_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "book_id": {
+          "name": "book_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "wm_account_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subtype": {
+          "name": "subtype",
+          "type": "wm_account_subtype",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "institution": {
+          "name": "institution",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_on": {
+          "name": "opened_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_placeholder": {
+          "name": "is_placeholder",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_method": {
+          "name": "cost_method",
+          "type": "wm_cost_method",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_accounts_parent_idx": {
+          "name": "wm_accounts_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_accounts_book_id_wm_books_id_fk": {
+          "name": "wm_accounts_book_id_wm_books_id_fk",
+          "tableFrom": "wm_accounts",
+          "tableTo": "wm_books",
+          "columnsFrom": [
+            "book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_accounts_parent_id_wm_accounts_id_fk": {
+          "name": "wm_accounts_parent_id_wm_accounts_id_fk",
+          "tableFrom": "wm_accounts",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_accounts_currency_wm_commodities_code_fk": {
+          "name": "wm_accounts_currency_wm_commodities_code_fk",
+          "tableFrom": "wm_accounts",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "currency"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_accounts_book_parent_name_key": {
+          "name": "wm_accounts_book_parent_name_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "book_id",
+            "parent_id",
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_audit_log": {
+      "name": "wm_audit_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_audit_log_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "table_name": {
+          "name": "table_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "row_id": {
+          "name": "row_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_user"
+        }
+      },
+      "indexes": {
+        "wm_audit_log_row_idx": {
+          "name": "wm_audit_log_row_idx",
+          "columns": [
+            {
+              "expression": "table_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "row_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_balance_assertions": {
+      "name": "wm_balance_assertions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_balance_assertions_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_date": {
+          "name": "on_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'manual'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_balance_assertions_account_id_wm_accounts_id_fk": {
+          "name": "wm_balance_assertions_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_balance_assertions",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_balance_assertions_commodity_wm_commodities_code_fk": {
+          "name": "wm_balance_assertions_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_balance_assertions",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_balance_assertions_key": {
+          "name": "wm_balance_assertions_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "account_id",
+            "commodity",
+            "on_date"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_books": {
+      "name": "wm_books",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_books_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_currency": {
+          "name": "base_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_books_base_currency_wm_commodities_code_fk": {
+          "name": "wm_books_base_currency_wm_commodities_code_fk",
+          "tableFrom": "wm_books",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "base_currency"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_books_code_unique": {
+          "name": "wm_books_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_budgets": {
+      "name": "wm_budgets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_budgets_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_budgets_account_id_wm_accounts_id_fk": {
+          "name": "wm_budgets_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_budgets",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_budgets_currency_wm_commodities_code_fk": {
+          "name": "wm_budgets_currency_wm_commodities_code_fk",
+          "tableFrom": "wm_budgets",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "currency"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_budgets_account_month_key": {
+          "name": "wm_budgets_account_month_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "account_id",
+            "month"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_budgets_month_chk": {
+          "name": "wm_budgets_month_chk",
+          "value": "extract(day from \"wm_budgets\".\"month\") = 1"
+        },
+        "wm_budgets_amount_chk": {
+          "name": "wm_budgets_amount_chk",
+          "value": "\"wm_budgets\".\"amount\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_commodities": {
+      "name": "wm_commodities",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "wm_commodity_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "face_value": {
+          "name": "face_value",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coupon_rate": {
+          "name": "coupon_rate",
+          "type": "numeric(12, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coupon_freq": {
+          "name": "coupon_freq",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_on": {
+          "name": "issued_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "matures_on": {
+          "name": "matures_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day_count": {
+          "name": "day_count",
+          "type": "wm_day_count",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quote": {
+          "name": "quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_provider": {
+          "name": "price_provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_symbol": {
+          "name": "provider_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_commodities_quote_wm_commodities_code_fk": {
+          "name": "wm_commodities_quote_wm_commodities_code_fk",
+          "tableFrom": "wm_commodities",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "quote"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_deposits": {
+      "name": "wm_deposits",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_deposits_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receivable_account_id": {
+          "name": "receivable_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payout_account_id": {
+          "name": "payout_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "principal": {
+          "name": "principal",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "numeric(12, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day_count": {
+          "name": "day_count",
+          "type": "wm_day_count",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'act365'"
+        },
+        "opened_on": {
+          "name": "opened_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "matures_on": {
+          "name": "matures_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interest_mode": {
+          "name": "interest_mode",
+          "type": "wm_interest_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'at_maturity'"
+        },
+        "period_months": {
+          "name": "period_months",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rollover": {
+          "name": "rollover",
+          "type": "wm_rollover",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "early_rate": {
+          "name": "early_rate",
+          "type": "numeric(12, 8)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "previous_id": {
+          "name": "previous_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "close_kind": {
+          "name": "close_kind",
+          "type": "wm_deposit_close",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_deposits_account_idx": {
+          "name": "wm_deposits_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_deposits_account_id_wm_accounts_id_fk": {
+          "name": "wm_deposits_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_deposits",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_deposits_receivable_account_id_wm_accounts_id_fk": {
+          "name": "wm_deposits_receivable_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_deposits",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "receivable_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_deposits_payout_account_id_wm_accounts_id_fk": {
+          "name": "wm_deposits_payout_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_deposits",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "payout_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_deposits_currency_wm_commodities_code_fk": {
+          "name": "wm_deposits_currency_wm_commodities_code_fk",
+          "tableFrom": "wm_deposits",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "currency"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_deposits_previous_id_wm_deposits_id_fk": {
+          "name": "wm_deposits_previous_id_wm_deposits_id_fk",
+          "tableFrom": "wm_deposits",
+          "tableTo": "wm_deposits",
+          "columnsFrom": [
+            "previous_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_deposits_principal_chk": {
+          "name": "wm_deposits_principal_chk",
+          "value": "\"wm_deposits\".\"principal\" > 0"
+        },
+        "wm_deposits_rate_chk": {
+          "name": "wm_deposits_rate_chk",
+          "value": "\"wm_deposits\".\"rate\" >= 0 and \"wm_deposits\".\"early_rate\" >= 0"
+        },
+        "wm_deposits_dates_chk": {
+          "name": "wm_deposits_dates_chk",
+          "value": "\"wm_deposits\".\"matures_on\" is null or \"wm_deposits\".\"matures_on\" > \"wm_deposits\".\"opened_on\""
+        },
+        "wm_deposits_manual_chk": {
+          "name": "wm_deposits_manual_chk",
+          "value": "\"wm_deposits\".\"matures_on\" is not null or \"wm_deposits\".\"interest_mode\"::text = 'manual'"
+        },
+        "wm_deposits_manual_rollover_chk": {
+          "name": "wm_deposits_manual_rollover_chk",
+          "value": "\"wm_deposits\".\"interest_mode\"::text <> 'manual' or \"wm_deposits\".\"rollover\" = 'none'"
+        },
+        "wm_deposits_period_chk": {
+          "name": "wm_deposits_period_chk",
+          "value": "(\"wm_deposits\".\"interest_mode\" = 'periodic') = (\"wm_deposits\".\"period_months\" is not null and \"wm_deposits\".\"period_months\" > 0)"
+        },
+        "wm_deposits_close_chk": {
+          "name": "wm_deposits_close_chk",
+          "value": "(\"wm_deposits\".\"closed_on\" is null) = (\"wm_deposits\".\"close_kind\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_forecast_assumptions": {
+      "name": "wm_forecast_assumptions",
+      "schema": "",
+      "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "annual_rate": {
+          "name": "annual_rate",
+          "type": "numeric(12, 8)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_forecast_assumptions_kind_chk": {
+          "name": "wm_forecast_assumptions_kind_chk",
+          "value": "\"wm_forecast_assumptions\".\"kind\" in ('stock', 'etf', 'fund', 'bond', 'crypto', 'metal', 'other')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_goals": {
+      "name": "wm_goals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_goals_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metric": {
+          "name": "metric",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_on": {
+          "name": "created_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_date"
+        },
+        "archived": {
+          "name": "archived",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_goals_currency_wm_commodities_code_fk": {
+          "name": "wm_goals_currency_wm_commodities_code_fk",
+          "tableFrom": "wm_goals",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "currency"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_goals_metric_chk": {
+          "name": "wm_goals_metric_chk",
+          "value": "\"wm_goals\".\"metric\" in ('net_worth', 'savings_rate', 'max_debt', 'net_take_home')"
+        },
+        "wm_goals_currency_chk": {
+          "name": "wm_goals_currency_chk",
+          "value": "(\"wm_goals\".\"currency\" is null) = (\"wm_goals\".\"metric\" = 'savings_rate')"
+        },
+        "wm_goals_target_chk": {
+          "name": "wm_goals_target_chk",
+          "value": "\"wm_goals\".\"target\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_imports": {
+      "name": "wm_imports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_imports_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_sha256": {
+          "name": "file_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closing_balance": {
+          "name": "closing_balance",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rows_total": {
+          "name": "rows_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows_new": {
+          "name": "rows_new",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_imports_account_id_wm_accounts_id_fk": {
+          "name": "wm_imports_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_imports",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_loan_installments": {
+      "name": "wm_loan_installments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_loan_installments_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "loan_id": {
+          "name": "loan_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "principal": {
+          "name": "principal",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interest": {
+          "name": "interest",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_loan_installments_loan_id_wm_loans_id_fk": {
+          "name": "wm_loan_installments_loan_id_wm_loans_id_fk",
+          "tableFrom": "wm_loan_installments",
+          "tableTo": "wm_loans",
+          "columnsFrom": [
+            "loan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_loan_installments_key": {
+          "name": "wm_loan_installments_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "loan_id",
+            "version",
+            "seq"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_loan_installments_amount_chk": {
+          "name": "wm_loan_installments_amount_chk",
+          "value": "\"wm_loan_installments\".\"principal\" >= 0 and \"wm_loan_installments\".\"interest\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_loans": {
+      "name": "wm_loans",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_loans_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counterparty": {
+          "name": "counterparty",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "principal": {
+          "name": "principal",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "numeric(12, 8)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "day_count": {
+          "name": "day_count",
+          "type": "wm_day_count",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'act365'"
+        },
+        "disbursed_on": {
+          "name": "disbursed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repayment": {
+          "name": "repayment",
+          "type": "wm_repayment",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "collateral": {
+          "name": "collateral",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attachments": {
+          "name": "attachments",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_loans_account_id_wm_accounts_id_fk": {
+          "name": "wm_loans_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_loans",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_loans_currency_wm_commodities_code_fk": {
+          "name": "wm_loans_currency_wm_commodities_code_fk",
+          "tableFrom": "wm_loans",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "currency"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_loans_account_key": {
+          "name": "wm_loans_account_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "account_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_loans_principal_chk": {
+          "name": "wm_loans_principal_chk",
+          "value": "\"wm_loans\".\"principal\" > 0 and \"wm_loans\".\"rate\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_lot_disposals": {
+      "name": "wm_lot_disposals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_lot_disposals_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost": {
+          "name": "cost",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_lot_disposals_lot_idx": {
+          "name": "wm_lot_disposals_lot_idx",
+          "columns": [
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_lot_disposals_lot_id_wm_lots_id_fk": {
+          "name": "wm_lot_disposals_lot_id_wm_lots_id_fk",
+          "tableFrom": "wm_lot_disposals",
+          "tableTo": "wm_lots",
+          "columnsFrom": [
+            "lot_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_lot_disposals_transaction_id_wm_transactions_id_fk": {
+          "name": "wm_lot_disposals_transaction_id_wm_transactions_id_fk",
+          "tableFrom": "wm_lot_disposals",
+          "tableTo": "wm_transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_lot_disposals_quantity_chk": {
+          "name": "wm_lot_disposals_quantity_chk",
+          "value": "\"wm_lot_disposals\".\"quantity\" > 0 and \"wm_lot_disposals\".\"cost\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_lots": {
+      "name": "wm_lots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_lots_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "acquired_on": {
+          "name": "acquired_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_cost": {
+          "name": "unit_cost",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trade_price": {
+          "name": "trade_price",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_commodity": {
+          "name": "cost_commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost": {
+          "name": "cost",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_lots_account_idx": {
+          "name": "wm_lots_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "commodity",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "acquired_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_lots_account_id_wm_accounts_id_fk": {
+          "name": "wm_lots_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_lots",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_lots_commodity_wm_commodities_code_fk": {
+          "name": "wm_lots_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_lots",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_lots_cost_commodity_wm_commodities_code_fk": {
+          "name": "wm_lots_cost_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_lots",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "cost_commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_lots_transaction_id_wm_transactions_id_fk": {
+          "name": "wm_lots_transaction_id_wm_transactions_id_fk",
+          "tableFrom": "wm_lots",
+          "tableTo": "wm_transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_lots_quantity_chk": {
+          "name": "wm_lots_quantity_chk",
+          "value": "\"wm_lots\".\"quantity\" > 0"
+        },
+        "wm_lots_cost_chk": {
+          "name": "wm_lots_cost_chk",
+          "value": "\"wm_lots\".\"cost\" >= 0 and \"wm_lots\".\"unit_cost\" >= 0 and \"wm_lots\".\"trade_price\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_match_rules": {
+      "name": "wm_match_rules",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_match_rules_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "pattern": {
+          "name": "pattern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "wm_match_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'contains'"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sign": {
+          "name": "sign",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counter_account_id": {
+          "name": "counter_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priority": {
+          "name": "priority",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 100
+        },
+        "auto_approve": {
+          "name": "auto_approve",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_match_rules_account_id_wm_accounts_id_fk": {
+          "name": "wm_match_rules_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_match_rules",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_match_rules_counter_account_id_wm_accounts_id_fk": {
+          "name": "wm_match_rules_counter_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_match_rules",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "counter_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_match_rules_sign_chk": {
+          "name": "wm_match_rules_sign_chk",
+          "value": "\"wm_match_rules\".\"sign\" is null or \"wm_match_rules\".\"sign\" in (-1, 1)"
+        },
+        "wm_match_rules_pattern_chk": {
+          "name": "wm_match_rules_pattern_chk",
+          "value": "length(btrim(\"wm_match_rules\".\"pattern\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_postings": {
+      "name": "wm_postings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_postings_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_no": {
+          "name": "line_no",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_amount": {
+          "name": "cost_amount",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_commodity": {
+          "name": "cost_commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lot_id": {
+          "name": "lot_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "memo": {
+          "name": "memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "wm_postings_account_idx": {
+          "name": "wm_postings_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "commodity",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_postings_transaction_id_wm_transactions_id_fk": {
+          "name": "wm_postings_transaction_id_wm_transactions_id_fk",
+          "tableFrom": "wm_postings",
+          "tableTo": "wm_transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wm_postings_account_id_wm_accounts_id_fk": {
+          "name": "wm_postings_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_postings",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_postings_commodity_wm_commodities_code_fk": {
+          "name": "wm_postings_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_postings",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_postings_cost_commodity_wm_commodities_code_fk": {
+          "name": "wm_postings_cost_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_postings",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "cost_commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_postings_txn_line_key": {
+          "name": "wm_postings_txn_line_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "transaction_id",
+            "line_no"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_postings_amount_nonzero_chk": {
+          "name": "wm_postings_amount_nonzero_chk",
+          "value": "\"wm_postings\".\"amount\" <> 0"
+        },
+        "wm_postings_cost_pair_chk": {
+          "name": "wm_postings_cost_pair_chk",
+          "value": "(\"wm_postings\".\"cost_amount\" is null) = (\"wm_postings\".\"cost_commodity\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_price_fetches": {
+      "name": "wm_price_fetches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_price_fetches_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ok": {
+          "name": "ok",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows": {
+          "name": "rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_price_fetches_provider_idx": {
+          "name": "wm_price_fetches_provider_idx",
+          "columns": [
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_price_fetches_commodity_wm_commodities_code_fk": {
+          "name": "wm_price_fetches_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_price_fetches",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_prices": {
+      "name": "wm_prices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_prices_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quote": {
+          "name": "quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_date": {
+          "name": "on_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price": {
+          "name": "price",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "wm_price_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_prices_commodity_wm_commodities_code_fk": {
+          "name": "wm_prices_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_prices",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_prices_quote_wm_commodities_code_fk": {
+          "name": "wm_prices_quote_wm_commodities_code_fk",
+          "tableFrom": "wm_prices",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "quote"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_prices_key": {
+          "name": "wm_prices_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "commodity",
+            "quote",
+            "on_date",
+            "source"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_prices_positive_chk": {
+          "name": "wm_prices_positive_chk",
+          "value": "\"wm_prices\".\"price\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_proposal_events": {
+      "name": "wm_proposal_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_proposal_events_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_event_id": {
+          "name": "raw_event_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_proposal_events_live_key": {
+          "name": "wm_proposal_events_live_key",
+          "columns": [
+            {
+              "expression": "raw_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"wm_proposal_events\".\"active\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "wm_proposal_events_proposal_idx": {
+          "name": "wm_proposal_events_proposal_idx",
+          "columns": [
+            {
+              "expression": "proposal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_proposal_events_proposal_id_wm_proposals_id_fk": {
+          "name": "wm_proposal_events_proposal_id_wm_proposals_id_fk",
+          "tableFrom": "wm_proposal_events",
+          "tableTo": "wm_proposals",
+          "columnsFrom": [
+            "proposal_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_proposal_events_raw_event_id_wm_raw_events_id_fk": {
+          "name": "wm_proposal_events_raw_event_id_wm_raw_events_id_fk",
+          "tableFrom": "wm_proposal_events",
+          "tableTo": "wm_raw_events",
+          "columnsFrom": [
+            "raw_event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wm_proposals": {
+      "name": "wm_proposals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_proposals_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "kind": {
+          "name": "kind",
+          "type": "wm_proposal_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "wm_proposal_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "book_id": {
+          "name": "book_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "postings": {
+          "name": "postings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_rule_id": {
+          "name": "match_rule_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurring_rule_id": {
+          "name": "recurring_rule_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "schedule_key": {
+          "name": "schedule_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "merged_into": {
+          "name": "merged_into",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hint": {
+          "name": "hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "wm_proposals_status_idx": {
+          "name": "wm_proposals_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_proposals_book_id_wm_books_id_fk": {
+          "name": "wm_proposals_book_id_wm_books_id_fk",
+          "tableFrom": "wm_proposals",
+          "tableTo": "wm_books",
+          "columnsFrom": [
+            "book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_proposals_match_rule_id_wm_match_rules_id_fk": {
+          "name": "wm_proposals_match_rule_id_wm_match_rules_id_fk",
+          "tableFrom": "wm_proposals",
+          "tableTo": "wm_match_rules",
+          "columnsFrom": [
+            "match_rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_proposals_recurring_rule_id_wm_recurring_rules_id_fk": {
+          "name": "wm_proposals_recurring_rule_id_wm_recurring_rules_id_fk",
+          "tableFrom": "wm_proposals",
+          "tableTo": "wm_recurring_rules",
+          "columnsFrom": [
+            "recurring_rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_proposals_transaction_id_wm_transactions_id_fk": {
+          "name": "wm_proposals_transaction_id_wm_transactions_id_fk",
+          "tableFrom": "wm_proposals",
+          "tableTo": "wm_transactions",
+          "columnsFrom": [
+            "transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_proposals_merged_into_wm_proposals_id_fk": {
+          "name": "wm_proposals_merged_into_wm_proposals_id_fk",
+          "tableFrom": "wm_proposals",
+          "tableTo": "wm_proposals",
+          "columnsFrom": [
+            "merged_into"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_proposals_recurring_due_key": {
+          "name": "wm_proposals_recurring_due_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "recurring_rule_id",
+            "due_on"
+          ]
+        },
+        "wm_proposals_schedule_key": {
+          "name": "wm_proposals_schedule_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "schedule_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_proposals_approved_chk": {
+          "name": "wm_proposals_approved_chk",
+          "value": "(\"wm_proposals\".\"status\" = 'approved') = (\"wm_proposals\".\"transaction_id\" is not null)"
+        },
+        "wm_proposals_merged_chk": {
+          "name": "wm_proposals_merged_chk",
+          "value": "(\"wm_proposals\".\"status\" = 'merged') = (\"wm_proposals\".\"merged_into\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_raw_events": {
+      "name": "wm_raw_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_raw_events_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "import_id": {
+          "name": "import_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fee": {
+          "name": "fee",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "balance_after": {
+          "name": "balance_after",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pair_with": {
+          "name": "pair_with",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_raw_events_account_idx": {
+          "name": "wm_raw_events_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_raw_events_import_id_wm_imports_id_fk": {
+          "name": "wm_raw_events_import_id_wm_imports_id_fk",
+          "tableFrom": "wm_raw_events",
+          "tableTo": "wm_imports",
+          "columnsFrom": [
+            "import_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_raw_events_account_id_wm_accounts_id_fk": {
+          "name": "wm_raw_events_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_raw_events",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_raw_events_commodity_wm_commodities_code_fk": {
+          "name": "wm_raw_events_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_raw_events",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_raw_events_source_external_id_key": {
+          "name": "wm_raw_events_source_external_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "source",
+            "external_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_raw_events_amount_nonzero_chk": {
+          "name": "wm_raw_events_amount_nonzero_chk",
+          "value": "\"wm_raw_events\".\"amount\" <> 0"
+        },
+        "wm_raw_events_fee_chk": {
+          "name": "wm_raw_events_fee_chk",
+          "value": "\"wm_raw_events\".\"fee\" is null or \"wm_raw_events\".\"fee\" > 0"
+        },
+        "wm_raw_events_pair_with_chk": {
+          "name": "wm_raw_events_pair_with_chk",
+          "value": "\"wm_raw_events\".\"pair_with\" is null or \"wm_raw_events\".\"pair_with\" = 'none' or \"wm_raw_events\".\"pair_with\" like 'institution:_%'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_recurring_rules": {
+      "name": "wm_recurring_rules",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_recurring_rules_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counter_account_id": {
+          "name": "counter_account_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(28, 8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commodity": {
+          "name": "commodity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "freq": {
+          "name": "freq",
+          "type": "wm_recur_freq",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interval": {
+          "name": "interval",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "start_on": {
+          "name": "start_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_on": {
+          "name": "end_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_on": {
+          "name": "next_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auto_post": {
+          "name": "auto_post",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wm_recurring_rules_account_id_wm_accounts_id_fk": {
+          "name": "wm_recurring_rules_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_recurring_rules",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_recurring_rules_counter_account_id_wm_accounts_id_fk": {
+          "name": "wm_recurring_rules_counter_account_id_wm_accounts_id_fk",
+          "tableFrom": "wm_recurring_rules",
+          "tableTo": "wm_accounts",
+          "columnsFrom": [
+            "counter_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_recurring_rules_commodity_wm_commodities_code_fk": {
+          "name": "wm_recurring_rules_commodity_wm_commodities_code_fk",
+          "tableFrom": "wm_recurring_rules",
+          "tableTo": "wm_commodities",
+          "columnsFrom": [
+            "commodity"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wm_recurring_rules_amount_nonzero_chk": {
+          "name": "wm_recurring_rules_amount_nonzero_chk",
+          "value": "\"wm_recurring_rules\".\"amount\" <> 0"
+        },
+        "wm_recurring_rules_interval_chk": {
+          "name": "wm_recurring_rules_interval_chk",
+          "value": "\"wm_recurring_rules\".\"interval\" between 1 and 366"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.wm_transactions": {
+      "name": "wm_transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "wm_transactions_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "book_id": {
+          "name": "book_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "wm_txn_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payee": {
+          "name": "payee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverses_id": {
+          "name": "reverses_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "raw_event_id": {
+          "name": "raw_event_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recurring_rule_id": {
+          "name": "recurring_rule_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wm_transactions_occurred_on_idx": {
+          "name": "wm_transactions_occurred_on_idx",
+          "columns": [
+            {
+              "expression": "occurred_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wm_transactions_book_id_wm_books_id_fk": {
+          "name": "wm_transactions_book_id_wm_books_id_fk",
+          "tableFrom": "wm_transactions",
+          "tableTo": "wm_books",
+          "columnsFrom": [
+            "book_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_transactions_reverses_id_wm_transactions_id_fk": {
+          "name": "wm_transactions_reverses_id_wm_transactions_id_fk",
+          "tableFrom": "wm_transactions",
+          "tableTo": "wm_transactions",
+          "columnsFrom": [
+            "reverses_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "wm_transactions_recurring_rule_id_wm_recurring_rules_id_fk": {
+          "name": "wm_transactions_recurring_rule_id_wm_recurring_rules_id_fk",
+          "tableFrom": "wm_transactions",
+          "tableTo": "wm_recurring_rules",
+          "columnsFrom": [
+            "recurring_rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wm_transactions_reverses_id_unique": {
+          "name": "wm_transactions_reverses_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "reverses_id"
+          ]
+        },
+        "wm_transactions_source_idempotency_key_key": {
+          "name": "wm_transactions_source_idempotency_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "source",
+            "idempotency_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "wm_transactions_posted_at_chk": {
+          "name": "wm_transactions_posted_at_chk",
+          "value": "(\"wm_transactions\".\"status\" = 'posted') = (\"wm_transactions\".\"posted_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.wm_account_subtype": {
+      "name": "wm_account_subtype",
+      "schema": "public",
+      "values": [
+        "bank",
+        "cash",
+        "card",
+        "wallet",
+        "receivable",
+        "payable",
+        "clearing",
+        "investment",
+        "deposit",
+        "property",
+        "loan",
+        "insurance",
+        "tax",
+        "equity",
+        "income",
+        "expense",
+        "other"
+      ]
+    },
+    "public.wm_account_type": {
+      "name": "wm_account_type",
+      "schema": "public",
+      "values": [
+        "asset",
+        "liability",
+        "equity",
+        "income",
+        "expense"
+      ]
+    },
+    "public.wm_commodity_kind": {
+      "name": "wm_commodity_kind",
+      "schema": "public",
+      "values": [
+        "fiat",
+        "stock",
+        "etf",
+        "fund",
+        "bond",
+        "crypto",
+        "metal",
+        "other"
+      ]
+    },
+    "public.wm_cost_method": {
+      "name": "wm_cost_method",
+      "schema": "public",
+      "values": [
+        "avg",
+        "fifo"
+      ]
+    },
+    "public.wm_day_count": {
+      "name": "wm_day_count",
+      "schema": "public",
+      "values": [
+        "act365",
+        "act360",
+        "actact",
+        "30_360"
+      ]
+    },
+    "public.wm_deposit_close": {
+      "name": "wm_deposit_close",
+      "schema": "public",
+      "values": [
+        "matured",
+        "rolled",
+        "early"
+      ]
+    },
+    "public.wm_interest_mode": {
+      "name": "wm_interest_mode",
+      "schema": "public",
+      "values": [
+        "at_maturity",
+        "periodic",
+        "manual"
+      ]
+    },
+    "public.wm_match_kind": {
+      "name": "wm_match_kind",
+      "schema": "public",
+      "values": [
+        "contains",
+        "regex"
+      ]
+    },
+    "public.wm_price_source": {
+      "name": "wm_price_source",
+      "schema": "public",
+      "values": [
+        "manual",
+        "provider",
+        "trade"
+      ]
+    },
+    "public.wm_proposal_kind": {
+      "name": "wm_proposal_kind",
+      "schema": "public",
+      "values": [
+        "single",
+        "transfer",
+        "recurring",
+        "schedule"
+      ]
+    },
+    "public.wm_proposal_status": {
+      "name": "wm_proposal_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "approved",
+        "skipped",
+        "merged"
+      ]
+    },
+    "public.wm_recur_freq": {
+      "name": "wm_recur_freq",
+      "schema": "public",
+      "values": [
+        "weekly",
+        "monthly",
+        "yearly"
+      ]
+    },
+    "public.wm_repayment": {
+      "name": "wm_repayment",
+      "schema": "public",
+      "values": [
+        "bullet",
+        "equal_principal",
+        "annuity",
+        "custom"
+      ]
+    },
+    "public.wm_rollover": {
+      "name": "wm_rollover",
+      "schema": "public",
+      "values": [
+        "none",
+        "principal",
+        "principal_interest"
+      ]
+    },
+    "public.wm_txn_status": {
+      "name": "wm_txn_status",
+      "schema": "public",
+      "values": [
+        "draft",
+        "posted"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

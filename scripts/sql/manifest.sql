@@ -24,7 +24,9 @@ select json_build_object(
     'wm_lot_disposals', (select count(*) from public.wm_lot_disposals),
     'wm_deposits', (select count(*) from public.wm_deposits),
     'wm_loans', (select count(*) from public.wm_loans),
-    'wm_loan_installments', (select count(*) from public.wm_loan_installments)
+    'wm_loan_installments', (select count(*) from public.wm_loan_installments),
+    'wm_goals', (select count(*) from public.wm_goals),
+    'wm_forecast_assumptions', (select count(*) from public.wm_forecast_assumptions)
   ),
   'posted_transactions', (select count(*) from public.wm_transactions where status = 'posted'),
   'max_transaction_id', (select coalesce(max(id), 0) from public.wm_transactions),

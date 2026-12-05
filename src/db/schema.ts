@@ -457,7 +457,7 @@ export const budgets = pgTable(
 
 // ── Phase 3a: prices log, lots, term deposits, lending ──
 
-export const interestMode = pgEnum('wm_interest_mode', ['at_maturity', 'periodic']);
+export const interestMode = pgEnum('wm_interest_mode', ['at_maturity', 'periodic', 'manual']);
 export const rollover = pgEnum('wm_rollover', ['none', 'principal', 'principal_interest']);
 export const depositClose = pgEnum('wm_deposit_close', ['matured', 'rolled', 'early']);
 export const repayment = pgEnum('wm_repayment', ['bullet', 'equal_principal', 'annuity', 'custom']);
@@ -555,7 +555,8 @@ export const deposits = pgTable(
     rate: numeric('rate', { precision: 12, scale: 8 }).notNull(),
     dayCount: dayCount('day_count').notNull().default('act365'),
     openedOn: date('opened_on').notNull(),
-    maturesOn: date('matures_on').notNull(),
+    /** Null only for a manual deposit (open-ended, interest booked by hand). */
+    maturesOn: date('matures_on'),
     interestMode: interestMode('interest_mode').notNull().default('at_maturity'),
     periodMonths: smallint('period_months'),
     rollover: rollover('rollover').notNull().default('none'),
@@ -570,7 +571,10 @@ export const deposits = pgTable(
     index('wm_deposits_account_idx').on(t.accountId),
     check('wm_deposits_principal_chk', sql`${t.principal} > 0`),
     check('wm_deposits_rate_chk', sql`${t.rate} >= 0 and ${t.earlyRate} >= 0`),
-    check('wm_deposits_dates_chk', sql`${t.maturesOn} > ${t.openedOn}`),
+    check('wm_deposits_dates_chk', sql`${t.maturesOn} is null or ${t.maturesOn} > ${t.openedOn}`),
+    // ::text because ALTER TYPE ... ADD VALUE cannot be used in the transaction that adds it.
+    check('wm_deposits_manual_chk', sql`${t.maturesOn} is not null or ${t.interestMode}::text = 'manual'`),
+    check('wm_deposits_manual_rollover_chk', sql`${t.interestMode}::text <> 'manual' or ${t.rollover} = 'none'`),
     check(
       'wm_deposits_period_chk',
       sql`(${t.interestMode} = 'periodic') = (${t.periodMonths} is not null and ${t.periodMonths} > 0)`,
@@ -627,4 +631,36 @@ export const loanInstallments = pgTable(
     unique('wm_loan_installments_key').on(t.loanId, t.version, t.seq),
     check('wm_loan_installments_amount_chk', sql`${t.principal} >= 0 and ${t.interest} >= 0`),
   ],
+);
+
+// ── Phase 3b: goals and forecast assumptions ──
+
+export const goals = pgTable(
+  'wm_goals',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    metric: text('metric').notNull(),
+    target: money('target').notNull(),
+    /** Null exactly when the metric is a ratio (savings_rate). */
+    currency: text('currency').references(() => commodities.code),
+    dueOn: date('due_on').notNull(),
+    createdOn: date('created_on').notNull().default(sql`current_date`),
+    archived: boolean('archived').notNull().default(false),
+  },
+  (t) => [
+    check('wm_goals_metric_chk', sql`${t.metric} in ('net_worth', 'savings_rate', 'max_debt', 'net_take_home')`),
+    check('wm_goals_currency_chk', sql`(${t.currency} is null) = (${t.metric} = 'savings_rate')`),
+    check('wm_goals_target_chk', sql`${t.target} >= 0`),
+  ],
+);
+
+/** Assumed annual return per instrument kind, a fraction (0.08 for 8 %/năm). Feeds the forecast. */
+export const forecastAssumptions = pgTable(
+  'wm_forecast_assumptions',
+  {
+    kind: text('kind').primaryKey(),
+    annualRate: numeric('annual_rate', { precision: 12, scale: 8 }).notNull(),
+  },
+  (t) => [check('wm_forecast_assumptions_kind_chk', sql`${t.kind} in ('stock', 'etf', 'fund', 'bond', 'crypto', 'metal', 'other')`)],
 );
