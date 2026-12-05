@@ -76,11 +76,23 @@ describe('forecast', () => {
     const sum = f.months.reduce((a, m) => a.plus(m.total), f.start);
     expect(sum.toFixed()).toBe(f.center.toFixed());
     for (const m of f.months) expect(m.total.toFixed()).toBe(m.income.plus(m.known).plus(m.variable).plus(m.growth).toFixed());
-    expect(f.months[0]!.income.gt(0)).toBe(true);
-    expect(f.months[0]!.variable.lt(0)).toBe(true);
+    // Income history 30M, 32M, 31M: avg3 = 31.000.000. Rates 32/30-1 = 1/15 and 31/32-1 = -1/32;
+    // median of two = their mean = 17/960 = 0,0177083 (inside the 30 % cap). Segments: 11-31/03 is
+    // 21/31 of March (index 1), April and May are whole (index 2, 3).
+    // March = 31M x (977/960) x 21/31 = 21.371.875 exactly.
+    // April = 31M x (977/960)^2 = 29.590.399.000.000 / 921.600 = 32.107.637,80 -> 32.107.638.
+    expect(f.months.map((m) => m.month)).toEqual(['2027-03-01', '2027-04-01', '2027-05-01']);
+    expect(f.months[0]!.income.toFixed()).toBe('21371875');
+    expect(f.months[1]!.income.toFixed()).toBe('32107638');
+    // Variable: expenses -2M, -3M, -2,5M, avg6 = -2.500.000. March = -2.500.000 x 21/31 = -1.693.548,39 -> -1.693.548.
+    expect(f.months[0]!.variable.toFixed()).toBe('-1693548');
+    expect(f.months[1]!.variable.toFixed()).toBe('-2500000');
+    // Band: nets 28M, 29M, 28,5M, mean 28,5M, squared deviations 0,25M^2 + 0,25M^2 + 0 = 5e11,
+    // sample variance 2,5e11, stdev 500.000. Months ahead = 21/31 + 2 = 83/31, sqrt = 1,6362822.
+    // Half-width = 818.141,09 -> 818.141.
     expect(f.band).not.toBeNull();
-    expect(f.band!.low.lt(f.center)).toBe(true);
-    expect(f.band!.high.gt(f.center)).toBe(true);
+    expect(f.center.minus(f.band!.low).toFixed()).toBe('818141');
+    expect(f.band!.high.minus(f.center).toFixed()).toBe('818141');
   });
 
   it('stock growth assumption of 12 %: twelve full months add 12 % of the position', async () => {
