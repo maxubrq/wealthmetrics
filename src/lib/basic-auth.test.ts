@@ -57,4 +57,16 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/api/webhooksx')).toBe(false);
     expect(isPublicPath('/tai-khoan')).toBe(false);
   });
+  it('lets only the exact data-free PWA files through', () => {
+    for (const p of ['/manifest.webmanifest', '/sw.js', '/offline.html', '/icon/192', '/icon/512', '/apple-icon']) {
+      expect(isPublicPath(p), p).toBe(true);
+    }
+    for (const p of [
+      '/du-bao', '/sw.js.map', '/sw.jsx', '/sw.js/', '/offline.html/../', '/offline.htmlx', '/manifest.webmanifestx',
+      '/icon', '/icon/', '/icon/1', '/icon/192x', '/icon/192/x', '/iconx', '/icons-admin', '/apple-icon/x', '/apple-iconx',
+      '/x/sw.js', '/manifest.webmanifest/',
+    ]) {
+      expect(isPublicPath(p), p).toBe(false);
+    }
+  });
 });

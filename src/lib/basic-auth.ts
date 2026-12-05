@@ -73,7 +73,20 @@ export function authorize(
   return 'unauthorized';
 }
 
-/** Paths outside Basic Auth. Each must authenticate itself (signature or CRON_SECRET). */
+/**
+ * Paths outside Basic Auth. Webhooks and cron must authenticate themselves (signature or
+ * CRON_SECRET); the PWA files carry no data. All matches are anchored and exact: the icon URLs are
+ * the ones Next generates for app/icon.tsx (/icon/192, /icon/512) and app/apple-icon.tsx.
+ */
+const PUBLIC_PATHS = [
+  /^\/api\/(webhooks|cron)(\/|$)/,
+  /^\/manifest\.webmanifest$/,
+  /^\/sw\.js$/,
+  /^\/offline\.html$/,
+  /^\/icon\/(192|512)$/,
+  /^\/apple-icon$/,
+];
+
 export function isPublicPath(pathname: string): boolean {
-  return /^\/api\/(webhooks|cron)(\/|$)/.test(pathname);
+  return PUBLIC_PATHS.some((re) => re.test(pathname));
 }

@@ -8,6 +8,10 @@ import { Lockout, authorize, isPublicPath } from '@/src/lib/basic-auth';
 
 const lockout = new Lockout();
 
+const UNAUTHORIZED_HTML =
+  '<!doctype html><html lang="vi"><meta charset="utf-8"><title>Cần đăng nhập</title><p>Cần đăng nhập.</p>' +
+  "<script>if('caches' in self)caches.delete('wm-snapshot-v1')</script></html>";
+
 function clientIp(req: Request): string {
   // On Vercel x-forwarded-for is set by the platform; elsewhere it can be spoofed, which only
   // weakens the best-effort lockout, not the password check.
@@ -29,9 +33,14 @@ export function proxy(req: NextRequest) {
         headers: { 'Retry-After': '900' },
       });
     case 'unauthorized':
-      return new NextResponse('Cần đăng nhập.', {
+      // The script drops the saved offline figures when sign-in fails (fallback for a browser that
+      // does not go through the service worker).
+      return new NextResponse(UNAUTHORIZED_HTML, {
         status: 401,
-        headers: { 'WWW-Authenticate': 'Basic realm="WealthMetrics", charset="UTF-8"' },
+        headers: {
+          'WWW-Authenticate': 'Basic realm="WealthMetrics", charset="UTF-8"',
+          'content-type': 'text/html; charset=utf-8',
+        },
       });
   }
 }
