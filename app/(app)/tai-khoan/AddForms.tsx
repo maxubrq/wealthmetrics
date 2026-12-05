@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { createAccountAction, createDepositAction, createLoanAction } from '../actions';
+import { addBondAction, createAccountAction, createDepositAction, createLoanAction } from '../actions';
 import { ActionForm } from '@/src/components/ActionForm';
 import { MANAGED_PARENTS, type Account } from '@/src/ledger';
 
@@ -9,6 +9,8 @@ export const ADD_KINDS = [
   { key: 'tien', label: 'Tài khoản ngân hàng, ví, tiền mặt', personal: true },
   { key: 'tiet-kiem', label: 'Sổ tiết kiệm có kỳ hạn', personal: true },
   { key: 'linh-hoat', label: 'Khoản gửi rút linh hoạt', personal: true },
+  { key: 'cd', label: 'Chứng chỉ tiền gửi giữ tới hạn', personal: true },
+  { key: 'trai-phieu', label: 'Trái phiếu, chứng chỉ tiền gửi chuyển nhượng', personal: true },
   { key: 'the', label: 'Thẻ tín dụng', personal: true },
   { key: 'vay-no', label: 'Khoản vay nợ', personal: true },
   { key: 'cho-vay', label: 'Khoản cho vay', personal: true },
@@ -152,7 +154,12 @@ function KindForm({ kind, ...p }: { kind: AddKind } & Props) {
       );
     case 'tiet-kiem':
     case 'linh-hoat':
-      return <DepositForm flexible={kind === 'linh-hoat'} cashOptions={cashOptions} asOf={p.asOf} />;
+    case 'cd':
+      return <DepositForm variant={kind === 'linh-hoat' ? 'flexible' : kind === 'cd' ? 'cd' : 'term'} cashOptions={cashOptions} asOf={p.asOf} />;
+    case 'trai-phieu': {
+      const invest = p.accounts.filter((a) => a.bookId === p.personalBookId && !a.isPlaceholder && !a.hidden && a.subtype === 'investment');
+      return <BondForm investAccounts={invest} cashOptions={cashOptions} asOf={p.asOf} />;
+    }
     case 'cho-vay':
       return <LoanForm cashOptions={cashOptions} asOf={p.asOf} />;
     case 'dau-tu':
@@ -216,14 +223,22 @@ function PlainForm(props: {
   );
 }
 
-function DepositForm({ flexible, cashOptions, asOf }: { flexible: boolean; cashOptions: ReactNode; asOf: string }) {
+const DEPOSIT_COPY = {
+  term: { submit: 'Mở sổ', name: 'Tên, ví dụ TCB 6 tháng 12/2026', amount: 'Số tiền gửi', date: 'Ngày gửi' },
+  flexible: { submit: 'Mở sổ', name: 'Tên, ví dụ TCB Tiết kiệm linh hoạt', amount: 'Số tiền gửi', date: 'Ngày gửi' },
+  cd: { submit: 'Ghi chứng chỉ', name: 'Tên, ví dụ CD VPBank 24 tháng 12/2026', amount: 'Số tiền mua (mệnh giá)', date: 'Ngày mua' },
+} as const;
+
+function DepositForm({ variant, cashOptions, asOf }: { variant: keyof typeof DEPOSIT_COPY; cashOptions: ReactNode; asOf: string }) {
+  const flexible = variant === 'flexible';
+  const copy = DEPOSIT_COPY[variant];
   return (
-    <ActionForm action={createDepositAction} submit="Mở sổ" className="stack" buttonClass="btn btn--ghost">
-      <input name="name" className="input" placeholder={flexible ? 'Tên, ví dụ TCB Tiết kiệm linh hoạt' : 'Tên, ví dụ TCB 6 tháng 12/2026'} required />
-      <input name="institution" className="input" placeholder="Ngân hàng" />
+    <ActionForm action={createDepositAction} submit={copy.submit} className="stack" buttonClass="btn btn--ghost">
+      <input name="name" className="input" placeholder={copy.name} required />
+      <input name="institution" className="input" placeholder={variant === 'cd' ? 'Ngân hàng phát hành' : 'Ngân hàng'} />
       <div className="inline" style={{ gap: 12 }}>
         <label className="field" style={{ flex: 2 }}>
-          <span className="meta">Số tiền gửi</span>
+          <span className="meta">{copy.amount}</span>
           <input name="principal" className="input num" inputMode="decimal" required />
         </label>
         <label className="field" style={{ flex: 1 }}>
@@ -238,7 +253,7 @@ function DepositForm({ flexible, cashOptions, asOf }: { flexible: boolean; cashO
         <>
           <input type="hidden" name="interestMode" value="manual" />
           <label className="field">
-            <span className="meta">Ngày gửi</span>
+            <span className="meta">{copy.date}</span>
             <input name="openedOn" type="date" className="input num" defaultValue={asOf} required />
           </label>
           <p className="meta" style={{ margin: 0 }}>
@@ -259,7 +274,7 @@ function DepositForm({ flexible, cashOptions, asOf }: { flexible: boolean; cashO
           </div>
           <div className="inline" style={{ gap: 12 }}>
             <label className="field" style={{ flex: 1 }}>
-              <span className="meta">Ngày gửi</span>
+              <span className="meta">{copy.date}</span>
               <input name="openedOn" type="date" className="input num" defaultValue={asOf} required />
             </label>
             <label className="field" style={{ flex: 1 }}>
@@ -351,6 +366,117 @@ function LoanForm({ cashOptions, asOf }: { cashOptions: ReactNode; asOf: string 
         <select name="from" className="input">
           {cashOptions}
           <option value="opening">Đã cho vay từ trước (số dư đầu kỳ)</option>
+        </select>
+      </label>
+    </ActionForm>
+  );
+}
+
+function BondForm({ investAccounts, cashOptions, asOf }: { investAccounts: Account[]; cashOptions: ReactNode; asOf: string }) {
+  const bondLeaf = investAccounts.find((a) => a.path === 'Tài sản:Đầu tư:Trái phiếu');
+  return (
+    <ActionForm action={addBondAction} submit="Ghi trái phiếu" className="stack" buttonClass="btn btn--ghost" idempotent>
+      <div className="inline" style={{ gap: 12 }}>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Mã</span>
+          <input name="code" className="input num" placeholder="VPB12601" required autoCapitalize="characters" />
+        </label>
+        <label className="field" style={{ flex: 2 }}>
+          <span className="meta">Tên</span>
+          <input name="name" className="input" placeholder="CD VPBank 2026 đợt 1" required />
+        </label>
+      </div>
+      <input name="issuer" className="input" placeholder="Tổ chức phát hành" />
+      <div className="inline" style={{ gap: 12 }}>
+        <label className="field" style={{ flex: 2 }}>
+          <span className="meta">Mệnh giá mỗi đơn vị</span>
+          <input name="faceValue" className="input num" inputMode="decimal" placeholder="100.000" required />
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Đồng tiền</span>
+          <select name="quote" className="input num" defaultValue="VND">
+            <option>VND</option>
+            <option>USD</option>
+          </select>
+        </label>
+      </div>
+      <div className="inline" style={{ gap: 12 }}>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Lãi coupon %/năm</span>
+          <input name="couponRate" className="input num" inputMode="decimal" placeholder="9,5" required />
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Trả lãi</span>
+          <select name="couponFreq" className="input" defaultValue="1">
+            <option value="1">1 lần/năm</option>
+            <option value="2">2 lần/năm</option>
+            <option value="4">4 lần/năm</option>
+            <option value="12">Hằng tháng</option>
+          </select>
+        </label>
+      </div>
+      <div className="inline" style={{ gap: 12 }}>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Ngày phát hành</span>
+          <input name="issuedOn" type="date" className="input num" required />
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Ngày đáo hạn</span>
+          <input name="maturesOn" type="date" className="input num" required />
+        </label>
+      </div>
+      <label className="field">
+        <span className="meta">Cơ sở tính ngày</span>
+        <select name="dayCount" className="input" defaultValue="act365">
+          <option value="act365">Thực tế/365</option>
+          <option value="act360">Thực tế/360</option>
+          <option value="actact">Thực tế/thực tế</option>
+          <option value="30_360">30/360</option>
+        </select>
+      </label>
+      <div className="head" style={{ marginTop: 12 }}>
+        <span className="head__title">Lệnh mua</span>
+      </div>
+      <label className="field">
+        <span className="meta">Tài khoản đầu tư</span>
+        <select name="accountId" className="input" defaultValue={bondLeaf?.id} required>
+          {investAccounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.path.replace(/^Tài sản:/, '').replace(/:/g, ' · ')}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="inline" style={{ gap: 12 }}>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Số lượng</span>
+          <input name="quantity" className="input num" inputMode="decimal" required />
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Giá mua mỗi đơn vị</span>
+          <input name="price" className="input num" inputMode="decimal" required />
+        </label>
+      </div>
+      <div className="inline" style={{ gap: 12 }}>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Phí mua</span>
+          <input name="fee" className="input num" inputMode="decimal" placeholder="0" />
+        </label>
+        <label className="field" style={{ flex: 1 }}>
+          <span className="meta">Lãi dồn tích trả bên bán</span>
+          <input name="accrued" className="input num" inputMode="decimal" placeholder="mua giữa kỳ, xem phiếu lệnh" />
+        </label>
+      </div>
+      <label className="field">
+        <span className="meta">Ngày mua</span>
+        <input name="occurredOn" type="date" className="input num" defaultValue={asOf} required />
+      </label>
+      <label className="field">
+        <span className="meta">Tiền từ</span>
+        <select name="cashAccountId" className="input">
+          {cashOptions}
+          <option value="opening:VND">Đã mua từ trước, giá vốn VND (số dư đầu kỳ)</option>
+          <option value="opening:USD">Đã mua từ trước, giá vốn USD (số dư đầu kỳ)</option>
         </select>
       </label>
     </ActionForm>

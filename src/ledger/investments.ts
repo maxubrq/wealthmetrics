@@ -184,55 +184,58 @@ export interface TradeResult {
 
 /** Buy: a new lot, cost = round(quantity × price) + fee. */
 export async function buy(sql: Sql, input: BuyInput): Promise<TradeResult & { lotId: number | null }> {
-  return inTransaction(sql, async (tx) => {
-    await lockLots(tx);
-    const inv = await investmentAccount(tx, input.accountId);
-    const cash =
-      typeof input.cashAccountId === 'number'
-        ? await cashAccount(tx, input.cashAccountId, inv.bookId)
-        : { id: await personalAccount(tx, OPENING_ACCOUNT), currency: await fiat(tx, input.cashAccountId.opening) };
-    const ins = await instrument(tx, input.commodity);
-    const cd = await decimalsOf(tx, cash.currency);
-    checkQuantity(input.quantity, ins.decimals);
-    if (input.price.lte(0)) throw new LedgerError('invalid_input', 'giá phải lớn hơn 0');
-    const fee = input.fee ?? new Decimal(0);
-    checkMoney(fee, cd, 'phí');
-    const gross = input.quantity.times(input.price).toDecimalPlaces(cd);
-    const cost = gross.plus(fee);
-    const accrued = input.accruedInterest?.amount ?? new Decimal(0);
-    checkMoney(accrued, cd, 'lãi dồn tích');
-    const trading = await personalAccount(tx, TRADING_ACCOUNT);
+  return inTransaction(sql, (tx) => buyInTx(tx, input));
+}
 
-    const postings: PostingInput[] = [
-      { accountId: inv.id, amount: input.quantity, commodity: ins.code, costAmount: cost, costCommodity: cash.currency },
-      { accountId: trading, amount: input.quantity.neg(), commodity: ins.code },
-      { accountId: trading, amount: cost, commodity: cash.currency },
-      { accountId: cash.id, amount: cost.plus(accrued).neg(), commodity: cash.currency },
-    ];
-    if (!accrued.isZero() && input.accruedInterest) {
-      postings.push({ accountId: input.accruedInterest.receivableAccountId, amount: accrued, commodity: cash.currency, memo: 'lãi dồn tích mua lại' });
-    }
-    const r = await insertTransaction(tx, {
-      bookId: inv.bookId,
-      occurredOn: input.occurredOn,
-      description: input.description?.trim() || `Mua ${input.quantity.toFixed()} ${ins.code}`,
-      source: 'trade',
-      idempotencyKey: input.key ?? null,
-      postings,
-    });
-    if (!r.created) {
-      const [lot] = await tx<{ id: number }[]>`select id from wm_lots where transaction_id = ${r.id}`;
-      return { transactionId: r.id, created: false, lotId: lot?.id ?? null };
-    }
-    const [lot] = await tx<{ id: number }[]>`
-      insert into wm_lots (account_id, commodity, acquired_on, quantity, unit_cost, trade_price, cost_commodity, cost, transaction_id)
-      values (${inv.id}, ${ins.code}, ${input.occurredOn}, ${toDb(input.quantity)},
-              ${toDb(cost.div(input.quantity).toDecimalPlaces(8))}, ${toDb(input.price.toDecimalPlaces(8))},
-              ${cash.currency}, ${toDb(cost)}, ${r.id})
-      returning id`;
-    await recordTradePrice(tx, ins, cash.currency, input.occurredOn, input.price);
-    return { transactionId: r.id, created: true, lotId: lot?.id ?? null };
+/** buy() inside a transaction the caller already holds (addBond declares the bond first). */
+export async function buyInTx(tx: Tx, input: BuyInput): Promise<TradeResult & { lotId: number | null }> {
+  await lockLots(tx);
+  const inv = await investmentAccount(tx, input.accountId);
+  const cash =
+    typeof input.cashAccountId === 'number'
+      ? await cashAccount(tx, input.cashAccountId, inv.bookId)
+      : { id: await personalAccount(tx, OPENING_ACCOUNT), currency: await fiat(tx, input.cashAccountId.opening) };
+  const ins = await instrument(tx, input.commodity);
+  const cd = await decimalsOf(tx, cash.currency);
+  checkQuantity(input.quantity, ins.decimals);
+  if (input.price.lte(0)) throw new LedgerError('invalid_input', 'giá phải lớn hơn 0');
+  const fee = input.fee ?? new Decimal(0);
+  checkMoney(fee, cd, 'phí');
+  const gross = input.quantity.times(input.price).toDecimalPlaces(cd);
+  const cost = gross.plus(fee);
+  const accrued = input.accruedInterest?.amount ?? new Decimal(0);
+  checkMoney(accrued, cd, 'lãi dồn tích');
+  const trading = await personalAccount(tx, TRADING_ACCOUNT);
+
+  const postings: PostingInput[] = [
+    { accountId: inv.id, amount: input.quantity, commodity: ins.code, costAmount: cost, costCommodity: cash.currency },
+    { accountId: trading, amount: input.quantity.neg(), commodity: ins.code },
+    { accountId: trading, amount: cost, commodity: cash.currency },
+    { accountId: cash.id, amount: cost.plus(accrued).neg(), commodity: cash.currency },
+  ];
+  if (!accrued.isZero() && input.accruedInterest) {
+    postings.push({ accountId: input.accruedInterest.receivableAccountId, amount: accrued, commodity: cash.currency, memo: 'lãi dồn tích mua lại' });
+  }
+  const r = await insertTransaction(tx, {
+    bookId: inv.bookId,
+    occurredOn: input.occurredOn,
+    description: input.description?.trim() || `Mua ${input.quantity.toFixed()} ${ins.code}`,
+    source: 'trade',
+    idempotencyKey: input.key ?? null,
+    postings,
   });
+  if (!r.created) {
+    const [lot] = await tx<{ id: number }[]>`select id from wm_lots where transaction_id = ${r.id}`;
+    return { transactionId: r.id, created: false, lotId: lot?.id ?? null };
+  }
+  const [lot] = await tx<{ id: number }[]>`
+    insert into wm_lots (account_id, commodity, acquired_on, quantity, unit_cost, trade_price, cost_commodity, cost, transaction_id)
+    values (${inv.id}, ${ins.code}, ${input.occurredOn}, ${toDb(input.quantity)},
+            ${toDb(cost.div(input.quantity).toDecimalPlaces(8))}, ${toDb(input.price.toDecimalPlaces(8))},
+            ${cash.currency}, ${toDb(cost)}, ${r.id})
+    returning id`;
+  await recordTradePrice(tx, ins, cash.currency, input.occurredOn, input.price);
+  return { transactionId: r.id, created: true, lotId: lot?.id ?? null };
 }
 
 /** The trade's own price, the fallback when no provider or manual price exists that day. */

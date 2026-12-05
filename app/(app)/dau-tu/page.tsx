@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
@@ -309,6 +310,9 @@ async function Investments({ searchParams }: { searchParams: SearchParams }) {
                   </select>
                 </div>
               </details>
+              <Link className="meta" href="/tai-khoan?them=trai-phieu">
+                Trái phiếu hoặc chứng chỉ tiền gửi mới: khai ở đây →
+              </Link>
               <label className="field">
                 <span className="meta">Tài khoản đầu tư</span>
                 <select name="accountId" className="input" required>

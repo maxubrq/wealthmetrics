@@ -11,6 +11,7 @@ import {
   addBalanceAssertion,
   approveProposal,
   openAccount,
+  addBond,
   removeAccount,
   createRecurringRule,
   importStatement,
@@ -363,6 +364,44 @@ export async function tradeAction(_: FormState, form: FormData): Promise<FormSta
     }
     const r = await buy(sql, opening ? { ...common, cashAccountId: { opening } } : common);
     return `Đã mua (#${r.transactionId})`;
+  });
+}
+
+const COUPON_FREQ = [1, 2, 4, 12] as const;
+const DAY_COUNTS = ['act365', 'act360', 'actact', '30_360'] as const;
+
+/** A bond or tradable CD and its first purchase (SPEC "Thêm theo nhu cầu"). */
+export async function addBondAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const cashField = str(form, 'cashAccountId');
+    const opening = /^opening:([A-Z]{3})$/.exec(cashField)?.[1];
+    const freq = COUPON_FREQ.find((f) => String(f) === str(form, 'couponFreq'));
+    if (!freq) throw new LedgerError('invalid_input', 'số lần trả lãi mỗi năm phải là 1, 2, 4 hoặc 12');
+    const r = await addBond(getSql(), {
+      code: str(form, 'code'),
+      name: str(form, 'name'),
+      quote: str(form, 'quote') || 'VND',
+      bond: {
+        faceValue: amount(form, 'faceValue'),
+        couponRate: percent(form, 'couponRate'),
+        couponFreq: freq,
+        issuedOn: date(form, 'issuedOn'),
+        maturesOn: date(form, 'maturesOn'),
+        issuer: str(form, 'issuer') || null,
+        dayCount: DAY_COUNTS.find((d) => d === str(form, 'dayCount')) ?? 'act365',
+      },
+      purchase: {
+        accountId: int(form, 'accountId'),
+        cashAccountId: opening ? { opening } : int(form, 'cashAccountId'),
+        quantity: amount(form, 'quantity'),
+        price: amount(form, 'price'),
+        ...(optionalAmount(form, 'fee') ? { fee: amount(form, 'fee') } : {}),
+        ...(optionalAmount(form, 'accrued') ? { accrued: amount(form, 'accrued') } : {}),
+        occurredOn: date(form, 'occurredOn'),
+        key: `bond-form:${str(form, 'idempotencyKey')}`,
+      },
+    });
+    return r.created ? `Đã ghi trái phiếu (#${r.transactionId})` : `Đã ghi trước đó (#${r.transactionId})`;
   });
 }
 

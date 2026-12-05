@@ -13,11 +13,11 @@ import type { Sql, Tx } from '@/src/db/client';
 import { accountByPath, createAccount } from './accounts';
 import { accrualPoints, addDays, type DayCount, periods, type Period, yearFraction } from './accrual';
 import { LedgerError } from './errors';
-import { lockLots, lotsOf, REALISED_ACCOUNT, TRADING_ACCOUNT } from './investments';
+import { buyInTx, ensureInstrument, lockLots, lotsOf, type BuyInput, type NewInstrument, REALISED_ACCOUNT, TRADING_ACCOUNT, type TradeResult } from './investments';
 import { insertScheduled } from './inbox/scheduled';
 import { lockInbox, type ProposalLine } from './inbox/store';
 import { Decimal, dec, toDb } from './money';
-import { insertTransaction } from './transactions';
+import { inTransaction, insertTransaction } from './transactions';
 import type { IsoDate } from './types';
 
 export const BOND_INCOME = 'Thu nhập:Lãi trái phiếu';
@@ -84,6 +84,40 @@ export function bondAccrued(b: BondTerms, p: Period, h: Holding, through: IsoDat
     if (!q.isZero()) weighted = weighted.plus(q.times(yearFraction(b.dayCount, a, z)));
   }
   return b.faceValue.times(b.couponRate).times(weighted).toDecimalPlaces(b.decimals);
+}
+
+export interface NewBond {
+  code: string;
+  name: string;
+  quote: string;
+  bond: NonNullable<NewInstrument['bond']>;
+  /** The first purchase. accrued: interest already accrued, paid to the seller when bought mid-period. */
+  purchase: Omit<BuyInput, 'commodity' | 'accruedInterest'> & { accrued?: Decimal };
+}
+
+/**
+ * Declare a bond (or a tradable certificate of deposit) and record its first purchase, in one
+ * transaction (SPEC "Thêm theo nhu cầu"). A code that already exists is refused: buy more on the
+ * investments screen instead, so terms are never silently ignored.
+ */
+export async function addBond(sql: Sql, input: NewBond): Promise<TradeResult & { lotId: number | null }> {
+  return inTransaction(sql, async (tx) => {
+    const code = input.code.trim().toUpperCase();
+    if (input.purchase.key) {
+      // A replayed form (double tap) returns the first purchase instead of "code exists".
+      const [done] = await tx<{ id: number; lotId: number | null }[]>`
+        select t.id, (select l.id from wm_lots l where l.transaction_id = t.id) as "lotId"
+        from wm_transactions t where t.source = 'trade' and t.idempotency_key = ${input.purchase.key}`;
+      if (done) return { transactionId: done.id, created: false, lotId: done.lotId };
+    }
+    const [exists] = await tx<{ code: string }[]>`select code from wm_commodities where code = ${code}`;
+    if (exists) throw new LedgerError('invalid_input', `mã ${code} đã có: mua thêm ở màn Đầu tư`);
+    await ensureInstrument(tx, { code, name: input.name, kind: 'bond', quote: input.quote, bond: input.bond });
+    const { accrued, ...purchase } = input.purchase;
+    const accruedInterest =
+      accrued && !accrued.isZero() ? { amount: accrued, receivableAccountId: await bondReceivable(tx, purchase.accountId, code) } : undefined;
+    return buyInTx(tx, { ...purchase, commodity: code, ...(accruedInterest ? { accruedInterest } : {}) });
+  });
 }
 
 /** The receivable leaf for one bond in one account, created on first use. */
