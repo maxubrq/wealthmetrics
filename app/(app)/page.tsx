@@ -149,7 +149,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
               <FitNumber text={formatExact(nw.netWorth)} unit={unit} out={nw.netWorth.isNegative()} />
             ) : (
               <p className="empty" style={{ margin: 0 }}>
-                Chưa quy đổi được: {missing}. Nhập tỷ giá USD/VND bên dưới.
+                Chưa quy đổi được: {missing}. Nhập tỷ giá USD/VND để tính quy đổi.
               </p>
             )}
           </div>
