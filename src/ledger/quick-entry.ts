@@ -33,14 +33,13 @@ function budgetRank(a: Account): number {
   return i === -1 ? BUDGET_CATEGORIES.length : i;
 }
 
-export async function quickOptions(sql: Tx, opts: { today: IsoDate }): Promise<QuickOptions> {
-  const book = await getBook(sql, 'personal');
-  const all = await listAccounts(sql, { bookId: book.id });
+/** The one definition of which accounts a quick expense may use; the options list and the write path share it. */
+async function eligible(sql: Tx, bookId: number, asOf: IsoDate): Promise<{ leaves: Account[]; pays: Account[] }> {
+  const all = await listAccounts(sql, { bookId });
   const hasChild = new Set(all.map((a) => a.parentId).filter((p): p is number => p !== null));
   const closed = new Set(
-    (await sql<{ id: number }[]>`select id from wm_accounts where book_id = ${book.id} and closed_on is not null and closed_on <= ${opts.today}::date`).map((r) => r.id),
+    (await sql<{ id: number }[]>`select id from wm_accounts where book_id = ${bookId} and closed_on is not null and closed_on <= ${asOf}::date`).map((r) => r.id),
   );
-
   const leaves = all.filter((a) => a.type === 'expense' && !a.isPlaceholder && !hasChild.has(a.id) && !excluded(a.path));
   const pays = all.filter(
     (a) =>
@@ -50,6 +49,12 @@ export async function quickOptions(sql: Tx, opts: { today: IsoDate }): Promise<Q
       !closed.has(a.id) &&
       ((a.type === 'asset' && ['bank', 'cash', 'wallet'].includes(a.subtype)) || (a.type === 'liability' && a.subtype === 'card')),
   );
+  return { leaves, pays };
+}
+
+export async function quickOptions(sql: Tx, opts: { today: IsoDate }): Promise<QuickOptions> {
+  const book = await getBook(sql, 'personal');
+  const { leaves, pays } = await eligible(sql, book.id, opts.today);
 
   const catUse = new Map(
     (
@@ -94,6 +99,7 @@ export async function quickOptions(sql: Tx, opts: { today: IsoDate }): Promise<Q
   };
 }
 
+/** Replaying an idempotencyKey returns the first entry (first write wins); later arguments are ignored. */
 export async function recordQuickExpense(
   sql: Sql,
   input: { amount: Decimal; categoryAccountId: number; payAccountId: number; occurredOn: IsoDate; note?: string; idempotencyKey: string },
@@ -104,22 +110,12 @@ export async function recordQuickExpense(
   toDb(input.amount);
   if (!input.amount.gt(0)) throw new LedgerError('invalid_input', 'số tiền phải lớn hơn 0');
 
-  const [cat, pay] = await Promise.all(
-    [input.categoryAccountId, input.payAccountId].map(async (id) => {
-      const [a] = await sql<{ id: number; name: string; type: string; subtype: string; currency: string | null; isPlaceholder: boolean; bookId: number }[]>`
-        select id, name, type, subtype, currency, is_placeholder as "isPlaceholder", book_id as "bookId" from wm_accounts where id = ${id}`;
-      return a;
-    }),
-  );
-  if (!cat) throw new LedgerError('invalid_input', 'không có hạng mục này');
-  if (!pay) throw new LedgerError('invalid_input', 'không có tài khoản trả này');
-  if (cat.type !== 'expense' || cat.isPlaceholder) throw new LedgerError('invalid_input', `"${cat.name}" không phải hạng mục chi`);
-  if (pay.isPlaceholder || (pay.type !== 'asset' && pay.type !== 'liability')) {
-    throw new LedgerError('invalid_input', `"${pay.name}" không phải tài khoản trả`);
-  }
-  if (!pay.currency) throw new LedgerError('invalid_input', `"${pay.name}" chưa có loại tiền`);
   const book = await getBook(sql, 'personal');
-  if (cat.bookId !== book.id || pay.bookId !== book.id) throw new LedgerError('invalid_input', 'chỉ ghi chi tiêu trong sổ Cá nhân');
+  const { leaves, pays } = await eligible(sql, book.id, input.occurredOn);
+  const cat = leaves.find((a) => a.id === input.categoryAccountId);
+  const pay = pays.find((a) => a.id === input.payAccountId);
+  if (!cat) throw new LedgerError('invalid_input', 'hạng mục không hợp lệ: chọn một hạng mục chi của sổ Cá nhân');
+  if (!pay || !pay.currency) throw new LedgerError('invalid_input', 'tài khoản trả không hợp lệ: chọn tiền, ví hoặc thẻ đang dùng của sổ Cá nhân');
 
   return recordTransaction(sql, {
     bookId: book.id,

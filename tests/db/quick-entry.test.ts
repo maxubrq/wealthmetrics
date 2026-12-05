@@ -73,6 +73,15 @@ describe('quick expense entry', () => {
     await invalid(recordQuickExpense(db.sql, { ...ok, categoryAccountId: fx.acc('personal', 'Chi phí').id }));
     await invalid(recordQuickExpense(db.sql, { ...ok, payAccountId: fx.acc('personal', 'Tài sản:Tiền').id }));
     await invalid(recordQuickExpense(db.sql, { ...ok, payAccountId: 999999 }));
+    await invalid(recordQuickExpense(db.sql, { ...ok, payAccountId: fx.acc('personal', 'Tài sản:Cho vay:Dự phòng').id }));
+    await invalid(recordQuickExpense(db.sql, { ...ok, payAccountId: fx.acc('personal', 'Tài sản:Đầu tư:Chứng khoán VN').id }));
+    await invalid(recordQuickExpense(db.sql, { ...ok, categoryAccountId: fx.acc('personal', 'Chi phí:Phí và thuế đầu tư:Phí giao dịch').id }));
+    await invalid(recordQuickExpense(db.sql, { ...ok, categoryAccountId: fx.acc('personal', 'Chi phí:Phí và thuế đầu tư').id }));
+    const bizCat = fx.accounts.find((a) => a.bookId === fx.business.id && a.type === 'expense' && !a.isPlaceholder);
+    const bizPay = fx.accounts.find((a) => a.bookId === fx.business.id && a.type === 'asset' && a.currency && !a.isPlaceholder);
+    expect(bizCat && bizPay).toBeTruthy();
+    await invalid(recordQuickExpense(db.sql, { ...ok, categoryAccountId: bizCat!.id }));
+    await invalid(recordQuickExpense(db.sql, { ...ok, payAccountId: bizPay!.id }));
     await invalid(recordQuickExpense(db.sql, { ...ok, occurredOn: '04/12/2026' }));
   });
 
