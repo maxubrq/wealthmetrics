@@ -21,6 +21,7 @@ import {
   recordTransaction,
   reverseTransaction,
   setManualRate,
+  setAssumption,
   setOpeningBalance,
   updateAccount,
   buy,
@@ -135,6 +136,15 @@ export async function setRateAction(_: FormState, form: FormData): Promise<FormS
       price: parseUserAmount(str(form, 'price')),
     });
     return 'Đã lưu tỷ giá';
+  });
+}
+
+/** Annual price growth assumption for one kind of holding; the form takes percent per year, stored as a fraction. */
+export async function setAssumptionAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const percent = parseUserAmount(str(form, 'percent'));
+    await setAssumption(getSql(), str(form, 'kind'), percent.div(100));
+    return 'Đã lưu';
   });
 }
 

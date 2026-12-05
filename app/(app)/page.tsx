@@ -7,7 +7,26 @@ import { Amount } from '@/src/components/Amount';
 import { FitNumber } from '@/src/components/FitNumber';
 import { Frame, FrameSkeleton, NewEntryButton, TopBar } from '@/src/components/Shell';
 import { getSql } from '@/src/db/client';
-import { LedgerError, addDays, decompose, getRate, lateLoans, listBooks, netWorth, stalePrices, type Decomposition, type NetWorth } from '@/src/ledger';
+import {
+  LedgerError,
+  PriceBook,
+  addDays,
+  days,
+  decompose,
+  endOfYear,
+  forecast,
+  getRate,
+  lateLoans,
+  listBooks,
+  listProposals,
+  monthlyHistory,
+  netWorth,
+  stalePrices,
+  type Decomposition,
+  type Forecast,
+  type History,
+  type NetWorth,
+} from '@/src/ledger';
 import { todayVN, timeVN } from '@/src/lib/dates';
 import { formatDate, formatExact, formatPercent, formatShortDate, unitOf } from '@/src/lib/format';
 
@@ -63,9 +82,22 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
       if (!(e instanceof LedgerError && e.code === 'missing_rate')) throw e;
     }
   }
+
+  // Second row: cash flow of this month and the forecast to year end. Either may be unvaluable without a rate.
+  const to = endOfYear(asOf);
+  let flow: History | null = null;
+  let fc: Forecast | null = null;
+  try {
+    flow = await monthlyHistory(sql, { today: asOf, display, prices: await PriceBook.load(sql, asOf) });
+    fc = await forecast(sql, { today: asOf, to, display });
+  } catch (e) {
+    if (!(e instanceof LedgerError && e.code === 'missing_rate')) throw e;
+  }
+  const pending = (await listProposals(sql, { status: 'pending' })).length;
   const stale = nw ? stalePrices(nw) : [];
   const warnings = [
     ...stale.map((x) => ({ key: `p:${x.commodity}`, text: `${x.kind === 'rate' ? `Tỷ giá ${x.commodity}/${x.quote}` : `Giá ${x.commodity}`} cũ ${x.ageDays} ngày`, href: '/dau-tu' })),
+    ...(pending > 0 ? [{ key: 'proposals', text: `${pending} giao dịch chờ duyệt`, href: '/so-cai' }] : []),
     ...late.map((x) => ({ key: `l:${x.loan.id}`, text: `${x.loan.counterparty} trễ ${x.status.lateDays} ngày`, href: '/tai-khoan' })),
   ];
   const unit = unitOf(display);
@@ -175,6 +207,12 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
             </ActionForm>
           </div>
         </section>
+
+        <div className="span-all tiles">
+          <RealisedTile month={asOf.slice(5, 7)} />
+          <FlowTile flow={flow} asOf={asOf} display={display} />
+          <ForecastTile fc={fc} to={to} asOf={asOf} display={display} />
+        </div>
       </Frame>
     </>
   );
@@ -208,5 +246,94 @@ function ChangeBlock({ change, display, other }: { change: Decomposition; displa
         <Amount value={change.change} decimals={dp} sign="always" out={change.change.isNegative()} strong />
       </div>
     </div>
+  );
+}
+
+const monthNo = (iso: string) => Number.parseInt(iso.slice(5, 7), 10);
+
+/** Net receipts from app revenue: no source exists until phase 2b, so no number and no bar. */
+function RealisedTile({ month }: { month: string }) {
+  return (
+    <section className="tile" aria-labelledby="real-title">
+      <div className="head">
+        <span id="real-title" className="head__title">
+          Thực nhận tháng {Number.parseInt(month, 10)}
+        </span>
+        <span className="meta num">mục tiêu $40.000</span>
+      </div>
+      <p className="empty" style={{ margin: 0 }}>
+        Chưa có nguồn doanh thu. Bật ở giai đoạn 2b.
+      </p>
+    </section>
+  );
+}
+
+function FlowTile({ flow, asOf, display }: { flow: History | null; asOf: string; display: string }) {
+  const dp = display === 'USD' ? 2 : 0;
+  const cur = flow?.current;
+  return (
+    <section className="tile tile--side" aria-labelledby="flow-title">
+      <div className="head">
+        <span id="flow-title" className="head__title">
+          Dòng tiền tháng {monthNo(asOf)}
+        </span>
+        <span className="meta num">
+          1–{Number.parseInt(asOf.slice(8, 10), 10)}/{monthNo(asOf)}
+        </span>
+      </div>
+      {cur ? (
+        <>
+          <div className="row">
+            <span>Thu</span>
+            <Amount value={cur.income} decimals={dp} sign="always" />
+          </div>
+          <div className="row">
+            <span>Chi</span>
+            <Amount value={cur.expense} decimals={dp} out />
+          </div>
+          <div className="row row--total">
+            <span>Ròng</span>
+            <Amount value={cur.net} decimals={dp} sign="always" strong out={cur.net.isNegative()} />
+          </div>
+        </>
+      ) : (
+        <p className="empty" style={{ margin: 0 }}>
+          Chưa quy đổi được: thiếu tỷ giá.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ForecastTile({ fc, to, asOf, display }: { fc: Forecast | null; to: string; asOf: string; display: string }) {
+  const dp = display === 'USD' ? 2 : 0;
+  const href = display === 'USD' ? '/du-bao?ccy=USD' : '/du-bao';
+  return (
+    <Link href={href} className="tile tile--side tile--link" aria-labelledby="fc-title">
+      <div className="head">
+        <span id="fc-title" className="head__title">
+          Dự báo {formatDate(to)}
+        </span>
+        <span className="meta num">{days(asOf, to)} ngày nữa</span>
+      </div>
+      {fc ? (
+        <>
+          <div className="inline" style={{ alignItems: 'baseline', gap: 8 }}>
+            <span className={`num figure${fc.center.isNegative() ? ' out' : ''}`}>{formatExact(fc.center, { decimals: dp })}</span>
+            <span className="num quiet">{unitOf(display)}</span>
+          </div>
+          <div className="meta num" style={{ marginTop: 12 }}>
+            {fc.band
+              ? `Dải ${formatExact(fc.band.low, { decimals: dp })} – ${formatExact(fc.band.high, { decimals: dp })}`
+              : 'Chưa đủ dữ liệu cho dải'}
+          </div>
+          <div className="meta">Dựa trên {fc.basis.months} tháng</div>
+        </>
+      ) : (
+        <p className="empty" style={{ margin: 0 }}>
+          Chưa dự báo được: thiếu tỷ giá. Nhập tỷ giá ở bên trên.
+        </p>
+      )}
+    </Link>
   );
 }

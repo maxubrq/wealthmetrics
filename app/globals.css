@@ -826,3 +826,43 @@ select {
 .strip a {
   color: var(--ink);
 }
+
+/* ---------- Overview tiles: three blocks in a row, hairline on the left of the 2nd and 3rd ---------- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  border-top: 1px solid var(--hairline);
+}
+
+.tile {
+  grid-column: span 4;
+  padding: 16px 0 24px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tile--side {
+  border-left: 1px solid var(--hairline);
+  padding-left: calc(var(--gutter) - 1px);
+  margin-left: calc(var(--gutter) / -2);
+}
+
+.tile--link:hover .head__title {
+  text-decoration: underline;
+}
+
+@media (max-width: 899px) {
+  .tile {
+    grid-column: 1 / -1;
+  }
+
+  .tile--side {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
+    border-top: 1px solid var(--hairline);
+  }
+}
