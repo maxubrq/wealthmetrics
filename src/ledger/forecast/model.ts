@@ -69,7 +69,7 @@ export function incomeBasis(history: MonthFlow[]): IncomeBasis {
   const last6 = history.slice(-6).map((m) => m.income);
   const rates: Decimal[] = [];
   for (let i = 1; i < last6.length; i++) {
-    if (!last6[i - 1]!.isZero()) rates.push(last6[i]!.div(last6[i - 1]!).sub(1));
+    if (last6[i - 1]!.gt(0)) rates.push(last6[i]!.div(last6[i - 1]!).sub(1));
   }
   if (history.length < 2 || rates.length === 0) {
     return { months: history.length, avg3, growth: new Decimal(0), rates, clamped: false };

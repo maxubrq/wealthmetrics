@@ -57,7 +57,9 @@ export async function forecast(sql: Tx, opts: { today: IsoDate; to: IsoDate; dis
     income: incomeBasis(history.complete),
     variable: variableBasis(history.complete),
   };
-  const known = to > today ? await knownItems(sql, { today, to, display, prices }) : { items: [], missingRates: [] };
+  const knownRaw = to > today ? await knownItems(sql, { today, to, display, prices }) : { items: [], missingRates: [] };
+  // Round each item to the display decimals first, so the listed items add up exactly to the month column.
+  const known = { ...knownRaw, items: knownRaw.items.map((i) => ({ ...i, netWorth: round(i.netWorth) })) };
   const missingRates = [...new Set([...history.missingRates, ...known.missingRates])].sort();
 
   if (to <= today) {

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   balanceOf,
+  closeDepositEarly,
   closeManualDeposit,
   createDeposit,
   Decimal,
@@ -117,5 +118,28 @@ describe('manual-interest deposits', () => {
     expect(x.closedOn).toBe('2026-03-10');
     expect(x.closeKind).toBe('early');
     await rejects(recordDepositInterest(db.sql, { depositId: dep.depositId, onDate: '2026-03-11', gross: d('1'), idempotencyKey: 'after' }));
+  });
+});
+
+describe('closing manual deposits: guards', () => {
+  it('rejects early settlement of a manual deposit', async () => {
+    const x = await createDeposit(db.sql, {
+      name: 'Tay A', currency: 'VND', principal: d('1000000'), openedOn: '2026-06-01', interestMode: 'manual', payoutAccountId: tcb, funding: 'opening',
+    });
+    await rejects(closeDepositEarly(db.sql, { depositId: x.depositId, onDate: '2026-07-01', received: d('1000000') }));
+  });
+
+  it('close date must not precede the opening or the last posting on the deposit account', async () => {
+    const x = await createDeposit(db.sql, {
+      name: 'Tay B', currency: 'VND', principal: d('1000000'), openedOn: '2026-06-01', interestMode: 'manual', payoutAccountId: tcb, funding: 'opening',
+    });
+    await recordTransaction(db.sql, {
+      occurredOn: '2026-08-10', description: 'Rút hết', source: 'manual',
+      postings: [{ accountId: x.accountId, amount: '-1000000', commodity: 'VND' }, { accountId: tcb, amount: '1000000', commodity: 'VND' }],
+    });
+    await rejects(closeManualDeposit(db.sql, { depositId: x.depositId, onDate: '2026-05-31' }));
+    await rejects(closeManualDeposit(db.sql, { depositId: x.depositId, onDate: '2026-08-09' }));
+    await closeManualDeposit(db.sql, { depositId: x.depositId, onDate: '2026-08-10' });
+    expect((await getDeposit(db.sql, x.depositId)).closedOn).toBe('2026-08-10');
   });
 });

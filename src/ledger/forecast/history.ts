@@ -48,7 +48,9 @@ export async function monthlyHistory(
   const maxMonths = opts.maxMonths ?? 6;
   const thisMonth = monthStart(opts.today);
   const [first] = await sql<{ on: string | null }[]>`
-    select to_char(min(occurred_on), 'YYYY-MM-DD') as "on" from wm_transactions where status = 'posted'`;
+    select to_char(coalesce(
+             (select min(occurred_on) from wm_transactions where status = 'posted' and source = 'opening' and idempotency_key like 'opening:%'),
+             (select min(occurred_on) from wm_transactions where status = 'posted')), 'YYYY-MM-DD') as "on"`;
   const earliest = first?.on as IsoDate | null | undefined;
   const firstMonth: IsoDate | null = earliest ? (earliest.endsWith('-01') ? earliest : addMonths(monthStart(earliest), 1)) : null;
 
@@ -62,7 +64,10 @@ export async function monthlyHistory(
   const accounts = new Map((await listAccounts(sql)).map((a) => [a.id, a]));
   const rows = await sql<{ month: IsoDate; accountId: number; commodity: string; auto: boolean; amount: string }[]>`
     select to_char(t.occurred_on, 'YYYY-MM-01') as month, p.account_id as "accountId", p.commodity,
-           exists (select 1 from wm_proposals q where q.transaction_id = t.id and q.kind in ('recurring', 'schedule')) as auto,
+           (exists (select 1 from wm_proposals q where q.transaction_id = t.id and q.kind in ('recurring', 'schedule'))
+            -- statement line approved first: the recurring proposal is 'merged' into it and holds no transaction of its own
+            or exists (select 1 from wm_proposals s join wm_proposals r on r.merged_into = s.id and r.kind in ('recurring', 'schedule')
+                       where s.transaction_id = t.id)) as auto,
            sum(p.amount)::text as amount
     from wm_postings p
     join wm_transactions t on t.id = p.transaction_id

@@ -54,6 +54,10 @@ describe('incomeBasis', () => {
     expect(b.growth.eq(GROWTH_CAP.neg())).toBe(true);
     expect(b.clamped).toBe(true);
   });
+  it('skips months whose previous income is zero or negative', () => {
+    const b = incomeBasis(flows([-5 * M, 10 * M, 12 * M]));
+    expect(b.rates.map((r) => r.toString())).toEqual(['0.2']);
+  });
   it('steady 2% growth is not clamped', () => {
     const v = [100 * M];
     for (let i = 1; i < 6; i++) v.push(v[i - 1]! * 1.02);

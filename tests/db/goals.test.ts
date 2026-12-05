@@ -3,9 +3,11 @@ import {
   Decimal,
   LedgerError,
   createGoal,
+  createRecurringRule,
   goalProgress,
   listGoals,
   recordTransaction,
+  runRecurring,
   setOpeningBalance,
   updateGoal,
 } from '@/src/ledger';
@@ -112,16 +114,19 @@ describe('goalProgress', () => {
         postings: [{ accountId: debit, amount, commodity: 'VND' }, { accountId: credit, amount: `-${amount}`, commodity: 'VND' }],
       });
     const bank = P('Tài sản:Tiền:Techcombank');
-    // October and November 2026: income 100 million each, groceries 20 million: rate 0.8
+    // December 2026 and January 2027: income 100 million each, groceries 20 million; January also has an
+    // auto-posted recurring rent of 10 million, which the savings rate must count (raw basis).
     const income = { id: P('Thu nhập:Lương') };
     const food = P('Chi phí:Ăn uống');
-    for (const m of ['2026-10-10', '2026-11-10']) {
+    for (const m of ['2026-12-10', '2027-01-10']) {
       await post(m, bank, income.id, '100000000');
       await post(m, food, bank, '20000000');
     }
+    await createRecurringRule(db.sql, { name: 'Tien nha', accountId: bank, counterAccountId: P('Chi phí:Nhà ở và tiện ích'), amount: d('-10000000'), freq: 'monthly', startOn: '2027-01-05', autoPost: true });
+    expect(await runRecurring(db.sql, '2027-01-05')).toMatchObject({ posted: 1 });
     const id = await createGoal(db.sql, { name: 'SR', metric: 'savings_rate', target: d('0.5'), currency: null, dueOn: '2027-06-30' });
-    const row = (await goalProgress(db.sql, { today: '2026-12-05' })).find((r) => r.goal.id === id)!;
-    expect(row.current?.toFixed(2)).toBe('0.80');
+    const row = (await goalProgress(db.sql, { today: '2027-02-05' })).find((r) => r.goal.id === id)!;
+    expect(row.current?.toFixed(3)).toBe('0.750');
     expect(row.perMonth?.toFixed()).toBe('50000000');
     expect(row.status).toBe('reached');
   });

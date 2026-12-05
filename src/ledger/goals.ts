@@ -195,7 +195,8 @@ export async function goalProgress(sql: Tx, opts: { today: IsoDate }): Promise<G
     };
     try {
       if (goal.metric === 'savings_rate') {
-        const last = (await historyFor(SAVINGS_CURRENCY)).complete.slice(-3);
+        // raw basis ("Ròng"): recurring and interest are real income and spending for the rate, unlike the forecast basis
+        const last = (await historyFor(SAVINGS_CURRENCY)).raw.slice(-3);
         const income = sum(last.map((m) => m.income));
         const fc = await tryForecast(SAVINGS_CURRENCY);
         out.push(evaluateGoal(goal, {

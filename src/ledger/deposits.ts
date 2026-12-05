@@ -295,6 +295,7 @@ export async function closeDepositEarly(sql: Sql, input: { depositId: number; on
     await lockInbox(tx);
     const d = await getDeposit(tx, input.depositId);
     if (d.closedOn) throw new LedgerError('invalid_input', `sổ ${d.name} đã đóng ngày ${d.closedOn}`);
+    if (d.interestMode === 'manual') throw new LedgerError('invalid_input', `sổ ${d.name} nhập lãi tay, dùng đóng sổ thay vì tất toán trước hạn`);
     if (!d.maturesOn || input.onDate <= d.openedOn || input.onDate >= d.maturesOn) throw new LedgerError('invalid_input', 'ngày tất toán trước hạn phải nằm trong kỳ hạn');
     if (input.received.lte(0)) throw new LedgerError('invalid_input', 'số tiền nhận phải lớn hơn 0');
     // Accruals through the month end before the closing day; nothing after it.
@@ -421,6 +422,11 @@ export async function closeManualDeposit(sql: Sql, input: { depositId: number; o
       select coalesce(sum(p.amount), 0)::text as total from wm_postings p join wm_transactions t on t.id = p.transaction_id
       where t.status = 'posted' and p.account_id = ${d.accountId}`;
     if (!dec(b?.total ?? '0').isZero()) throw new LedgerError('invalid_input', `sổ ${d.name} còn số dư, rút hết trước khi đóng`);
+    if (input.onDate < d.openedOn) throw new LedgerError('invalid_input', 'ngày đóng sổ trước ngày gửi');
+    const [last] = await tx<{ on: string | null }[]>`
+      select to_char(max(t.occurred_on), 'YYYY-MM-DD') as "on" from wm_postings p join wm_transactions t on t.id = p.transaction_id
+      where t.status = 'posted' and p.account_id = ${d.accountId}`;
+    if (last?.on && input.onDate < last.on) throw new LedgerError('invalid_input', `ngày đóng sổ trước giao dịch cuối của sổ (${last.on})`);
     const kind = d.maturesOn && input.onDate >= d.maturesOn ? 'matured' : 'early';
     await tx`update wm_deposits set closed_on = ${input.onDate}, close_kind = ${kind} where id = ${d.id}`;
   });
