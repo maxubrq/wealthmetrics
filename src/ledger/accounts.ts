@@ -16,6 +16,8 @@ interface AccountRow {
   hidden: boolean;
   sortOrder: number;
   creditLimit: string | null;
+  depreciationRate: string | null;
+  depreciationSince: string | null;
 }
 
 export async function listBooks(sql: Tx): Promise<Book[]> {
@@ -34,7 +36,8 @@ export async function getBook(sql: Tx, code: BookCode): Promise<Book> {
 export async function listAccounts(sql: Tx, opts: { bookId?: number } = {}): Promise<Account[]> {
   const rows = await sql<AccountRow[]>`
     select id, book_id as "bookId", parent_id as "parentId", name, type, subtype, currency, institution,
-           is_placeholder as "isPlaceholder", hidden, sort_order as "sortOrder", credit_limit::text as "creditLimit"
+           is_placeholder as "isPlaceholder", hidden, sort_order as "sortOrder", credit_limit::text as "creditLimit",
+           depreciation_rate::text as "depreciationRate", depreciation_since::text as "depreciationSince"
     from wm_accounts
     where removed_at is null ${opts.bookId === undefined ? sql`` : sql`and book_id = ${opts.bookId}`}
     order by book_id, sort_order, id`;
@@ -52,7 +55,12 @@ function withPaths(rows: AccountRow[]): Account[] {
   const walk = (parentId: number | null, prefix: string) => {
     for (const r of byParent.get(parentId) ?? []) {
       const path = prefix ? `${prefix}:${r.name}` : r.name;
-      out.push({ ...r, path, creditLimit: r.creditLimit === null ? null : new Decimal(r.creditLimit).toFixed() });
+      out.push({
+        ...r,
+        path,
+        creditLimit: r.creditLimit === null ? null : new Decimal(r.creditLimit).toFixed(),
+        depreciationRate: r.depreciationRate === null ? null : new Decimal(r.depreciationRate).toFixed(),
+      });
       walk(r.id, path);
     }
   };
@@ -78,6 +86,23 @@ export interface NewAccount {
   openedOn?: string | null;
   /** Credit cards only (subtype 'card'). */
   creditLimit?: Decimal | null;
+  /** Hand-valued assets only (SPEC "Mất giá ước tính"). */
+  depreciation?: Depreciation | null;
+}
+
+/** A yearly loss of value on what is left (0 < rate < 1), counted from `since`. */
+export interface Depreciation {
+  rate: Decimal;
+  since: string;
+}
+
+/** Only hand-valued assets (property, other) with a fixed currency lose value, at 0 < r < 1 a year. */
+function checkDepreciation(dep: Depreciation | null | undefined, acc: { type: string; subtype: AccountSubtype; currency: string | null }): void {
+  if (dep === undefined || dep === null) return;
+  if (acc.type !== 'asset' || !['property', 'other'].includes(acc.subtype) || !acc.currency) {
+    throw new LedgerError('invalid_input', 'chỉ tài sản nhập tay (nhà, xe, tài sản khác) có loại tiền cố định mới có mất giá');
+  }
+  if (dep.rate.lte(0) || dep.rate.gte(1)) throw new LedgerError('invalid_input', 'mất giá mỗi năm phải lớn hơn 0% và nhỏ hơn 100%');
 }
 
 /** A card limit is only for credit cards and never negative. */
@@ -95,13 +120,16 @@ export async function createAccount(sql: Tx, input: NewAccount): Promise<Account
     from wm_accounts where id = ${input.parentId}`;
   if (!parent) throw new LedgerError('not_found', `parent account ${input.parentId} not found`);
   checkLimit(input.creditLimit, input.subtype ?? parent.subtype);
+  checkDepreciation(input.depreciation, { type: parent.type, subtype: input.subtype ?? parent.subtype, currency: input.currency ?? null });
   const revived = await reviveRemoved(sql, parent, name, input);
   if (revived) return revived;
   try {
     const [row] = await sql<{ id: number }[]>`
-      insert into wm_accounts (book_id, parent_id, name, type, subtype, currency, institution, opened_on, credit_limit, sort_order)
+      insert into wm_accounts (book_id, parent_id, name, type, subtype, currency, institution, opened_on, credit_limit,
+                               depreciation_rate, depreciation_since, sort_order)
       values (${parent.bookId}, ${parent.id}, ${name}, ${parent.type}, ${input.subtype ?? parent.subtype},
               ${input.currency ?? null}, ${input.institution ?? null}, ${input.openedOn ?? null}, ${input.creditLimit?.toFixed() ?? null},
+              ${input.depreciation?.rate.toFixed() ?? null}, ${input.depreciation?.since ?? null},
               (select coalesce(max(sort_order) + 1, 0) from wm_accounts where parent_id = ${parent.id}))
       returning id`;
     if (!row) throw new Error('insert returned nothing');
@@ -127,7 +155,8 @@ async function reviveRemoved(sql: Tx, parent: Pick<AccountRow, 'id' | 'bookId' |
   }
   await sql`
     update wm_accounts set removed_at = null, currency = ${input.currency ?? null}, institution = ${input.institution ?? null},
-      credit_limit = ${input.creditLimit?.toFixed() ?? null}
+      credit_limit = ${input.creditLimit?.toFixed() ?? null},
+      depreciation_rate = ${input.depreciation?.rate.toFixed() ?? null}, depreciation_since = ${input.depreciation?.since ?? null}
     where id = ${old.id}`;
   const acc = (await listAccounts(sql, { bookId: parent.bookId })).find((a) => a.id === old.id);
   if (!acc) throw new Error('account vanished after revive');
@@ -186,6 +215,8 @@ export interface AccountPatch {
   hidden?: boolean;
   /** Credit cards only; null clears it. */
   creditLimit?: Decimal | null;
+  /** Hand-valued assets only; null stops it. A new rate counts from `since`, never back-filled. */
+  depreciation?: Depreciation | null;
 }
 
 /**
@@ -195,9 +226,10 @@ export interface AccountPatch {
  */
 export async function updateAccount(sql: Tx, id: number, patch: AccountPatch): Promise<Account> {
   const [cur] = await sql<AccountRow[]>`
-    select id, book_id as "bookId", subtype, currency, is_placeholder as "isPlaceholder" from wm_accounts where id = ${id}`;
+    select id, book_id as "bookId", type, subtype, currency, is_placeholder as "isPlaceholder" from wm_accounts where id = ${id}`;
   if (!cur) throw new LedgerError('not_found', `không có tài khoản ${id}`);
   checkLimit(patch.creditLimit, cur.subtype);
+  checkDepreciation(patch.depreciation, { type: cur.type, subtype: cur.subtype, currency: patch.currency === undefined ? cur.currency : patch.currency });
 
   const name = patch.name === undefined ? undefined : checkName(patch.name);
   const institution = patch.institution === undefined ? undefined : patch.institution?.trim() || null;
@@ -226,7 +258,9 @@ export async function updateAccount(sql: Tx, id: number, patch: AccountPatch): P
         institution = ${institution === undefined ? sql`institution` : institution},
         currency = ${currency === undefined ? sql`currency` : currency},
         hidden = coalesce(${patch.hidden ?? null}::boolean, hidden),
-        credit_limit = ${patch.creditLimit === undefined ? sql`credit_limit` : (patch.creditLimit?.toFixed() ?? null)}
+        credit_limit = ${patch.creditLimit === undefined ? sql`credit_limit` : (patch.creditLimit?.toFixed() ?? null)},
+        depreciation_rate = ${patch.depreciation === undefined ? sql`depreciation_rate` : (patch.depreciation?.rate.toFixed() ?? null)},
+        depreciation_since = ${patch.depreciation === undefined ? sql`depreciation_since` : (patch.depreciation?.since ?? null)}
       where id = ${id}`;
   } catch (e) {
     if (typeof e === 'object' && e && 'code' in e && (e as { code: string }).code === '23505') {

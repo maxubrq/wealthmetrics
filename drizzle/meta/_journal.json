@@ -85,6 +85,13 @@
       "when": 1796460176911,
       "tag": "0011_removed_account",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796464581292,
+      "tag": "0012_depreciation",
+      "breakpoints": true
     }
   ]
 }

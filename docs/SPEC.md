@@ -52,7 +52,7 @@ Hai sổ dùng chung khung năm loại; tài khoản lá là nơi ghi bút toán
 - Khoản vay nợ: lá dưới Nợ:Vay; tên, loại tiền, dư nợ hiện tại.
 - Khoản cho vay: form cho vay; lịch trả chọn một lần cuối kỳ, gốc đều, niên kim, hoặc lịch riêng (nhập từng kỳ: ngày, gốc, lãi; tổng gốc phải bằng số cho vay).
 - Đầu tư: chuyển sang màn Đầu tư.
-- Tài sản khác (nhà, xe, cổ phần, bảo hiểm…): lá dưới nhóm chọn; tên, loại tiền, giá trị hiện tại.
+- Tài sản khác (nhà, xe, cổ phần, bảo hiểm…): lá dưới nhóm chọn; tên, loại tiền, giá trị hiện tại, mất giá %/năm (tuỳ chọn, xem "Mất giá ước tính").
 - Tài khoản khác: form chung (chọn nhóm cha), dùng cho sổ Kinh doanh và các trường hợp còn lại.
 
 Số dư hiện có hoặc dư nợ hiện tại (nhập số dương, để trống nếu bằng 0) ghi như số dư đầu kỳ tại ngày chọn (mặc định hôm nay), cùng giao dịch với việc tạo tài khoản. Nhóm Tài sản:Tiền gửi có kỳ hạn, Tài sản:Phải thu lãi và Tài sản:Cho vay chỉ nhận lá do form riêng tạo (mở sổ, cho vay, trái phiếu): form thêm tài khoản thường từ chối và chỉ sang form đúng, vì lá tạo tay không có kỳ hạn, lãi suất, lịch thu nên không tự ghi lãi và dự báo không biết tới.
@@ -109,7 +109,7 @@ Bốn bảng lõi (`books`, `accounts`, `transactions`, `postings`) đủ để 
 | Bảng | Giữ gì | Cột chính |
 | --- | --- | --- |
 | `books` | Sổ Cá nhân, Kinh doanh | name, base_currency |
-| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg), credit_limit (hạn mức thẻ tín dụng, tuỳ chọn), removed_at (đã xoá, chỉ tài khoản chưa dùng) |
+| `accounts` | Cây tài khoản | book_id, parent_id, type (asset/liability/equity/income/expense), subtype (bank, card, cash, receivable, investment, property, loan…), currency, institution, opened_on, closed_on, cost_method (avg/fifo, cho tài khoản đầu tư; mặc định avg), credit_limit (hạn mức thẻ tín dụng, tuỳ chọn), removed_at (đã xoá, chỉ tài khoản chưa dùng), depreciation_rate (mất giá mỗi năm, phân số 0 < r < 1, chỉ tài sản nhập tay), depreciation_since (ngày bắt đầu tính mất giá) |
 | `transactions` | Phần đầu bút toán | book_id, occurred_on, recorded_at, status (draft/posted), description, payee, source, idempotency_key, reverses_id |
 | `postings` | Các dòng của bút toán | transaction_id, account_id, amount `numeric(28,8)`, commodity, cost_amount + cost_commodity (khi mua tài sản), lot_id, category_id, memo |
 | `commodities` | VND, USD, mã CK, ccq, trái phiếu, coin, vàng | code, kind (fiat/stock/etf/fund/bond/crypto/metal/other), decimals, quote (đồng yết giá; trống với fiat), unit, price_provider + provider_symbol; với bond thêm face_value, coupon_rate, coupon_freq, issued_on, matures_on, issuer, day_count |
@@ -178,11 +178,15 @@ Mỗi loại tài sản có adapter giá và chu kỳ riêng, mặc định **h�
 | Quỹ mở | NAV/ccq qua Fmarket (không chính thức) | Ghi phí mua, phí bán theo thời gian nắm giữ |
 | Trái phiếu | Không niêm yết: giá giao dịch gần nhất, không có thì giá vốn | Lãi dồn tích vào "Phải thu lãi", là thu nhập |
 | Vàng | SJC, dự phòng PNJ (có cả vàng miếng SJC), **giá mua vào** | Giá theo lượng; mã có `unit` = chỉ thì theo chỉ |
-| BĐS, xe, cổ phần riêng | Nhập tay | Đánh giá lại khi muốn; xe có thể khấu hao đều |
+| BĐS, xe, cổ phần riêng | Nhập tay | Đánh giá lại khi muốn; có thể đặt mất giá %/năm (xem dưới) |
 
 Nguồn được chọn theo `price_provider` của từng mã (vn-stock, intl-stock, fund, gold, crypto; trống = chỉ nhập tay; trái phiếu mặc định trống), `provider_symbol` là mã bên nguồn (mặc định chính mã đó; crypto là id CoinGecko như `bitcoin`). Mỗi nhóm thử lần lượt các nguồn trong bảng, nguồn đầu tiên trả giá hợp lệ thì dừng. Adapter chỉ chạy trong cron (`/api/cron/prices`, hằng ngày, `CRON_SECRET`) hoặc khi bấm "Cập nhật giá"; trang chỉ đọc database nên nguồn lỗi không làm hỏng trang. Tỷ giá lấy mỗi ngày; loại "hằng tuần" chạy khi lần thành công gần nhất đã quá 7 ngày, nên lần lỗi được thử lại hôm sau. Mỗi lần chạy ghi một dòng `price_fetches`. Không có giá cho một ngày thì dùng giá gần nhất trước đó và gắn cờ **giá cũ**; dải cảnh báo hiện "giá cũ n ngày" khi tỷ giá cũ quá 3 ngày, giá khác cũ quá 10 ngày. Không có giá nào thì dùng giá `trade` (giá khớp của chính lệnh mua/bán) rồi đến giá vốn bình quân.
 
 Giá đổi không tạo bút toán; giá trị = số lượng × giá mới nhất, tính lúc xem. Giá của mỗi loại hàng yết bằng đồng `quote` của nó (FPT bằng VND, AAPL bằng USD); quy ra đồng báo cáo qua tỷ giá, nên AAPL → USD → VND. Chỉ tài sản nhập tay ghi bút toán đánh giá lại vào "Vốn chủ:Đánh giá lại tài sản" (nguồn `revaluation`).
+
+**Mất giá ước tính (chốt 05/12/2026).** Tài sản nhập tay (subtype `property` hoặc `other`, có loại tiền cố định) có thể mang tỷ lệ mất giá mỗi năm `r`, tính trên **giá trị còn lại** (không phải khấu hao đều trên giá gốc): xe 1 tỷ, 10%/năm → 900 triệu → 810 triệu. Mỗi cuối tháng, cron ghi một bút toán đánh giá lại (nguồn `revaluation`, khoá `depreciation:<account>:<ngày>`): tài sản giảm `số dư × (1 − (1 − r)^(ngày/365))`, làm tròn theo số lẻ của loại tiền, đối ứng "Vốn chủ:Đánh giá lại tài sản". `ngày` tính từ cuối tháng trước, hoặc từ `depreciation_since` nếu muộn hơn. Đặt hay đổi tỷ lệ thì `depreciation_since` = hôm nay: không ghi bù các tháng đã qua. Bỏ tỷ lệ thì dừng. Số dư ≤ 0, tài khoản ẩn hoặc đã xoá thì bỏ qua. Đánh giá lại tay vẫn dùng được; tháng sau tính tiếp trên giá trị mới.
+
+Khung tài khoản của tài sản nhập tay hiện **Giá gốc** (số dư trừ tổng các bút toán đánh giá lại), **Giá trị ước tính** (số dư) và **Lãi/lỗ ước tính** (tổng các bút toán đánh giá lại; âm có dấu −). Đây là lãi/lỗ chưa thực hiện: tính vào tài sản ròng ở phần "giá", không vào thu nhập hay chi phí.
 
 **Mua và bán.** Mỗi lần mua tạo một lô; phí mua tính vào giá vốn. Vị thế có từ trước ngày bắt đầu sổ ghi như một lệnh mua theo ngày và giá vốn gốc, tiền đối ứng là Vốn chủ:Số dư đầu kỳ thay cho tài khoản tiền (tính là *để dành*, như số dư đầu kỳ). Bút toán đi qua "Vốn chủ:Trung gian mua bán tài sản" để mỗi loại hàng tự cân (ví dụ mua 1.000 FPT giá 100.000, phí 150.000; rồi bán 400 giá 120.000, phí 72.000, thuế 48.000, giá vốn bình quân 100.150):
 

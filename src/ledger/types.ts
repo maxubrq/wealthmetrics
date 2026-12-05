@@ -38,6 +38,10 @@ export interface Account {
   sortOrder: number;
   /** Credit cards only: the bank's limit in the account's currency, as a decimal string. */
   creditLimit: string | null;
+  /** Hand-valued assets: yearly loss of value on what is left, as a fraction ("0.1"); null = none. */
+  depreciationRate: string | null;
+  /** The day that rate counts from. */
+  depreciationSince: string | null;
 }
 
 export interface Book {

@@ -133,12 +133,17 @@ export const accounts = pgTable(
     creditLimit: money('credit_limit'),
     /** Set when an account that never had postings is removed (SPEC: no row is deleted). */
     removedAt: timestamp('removed_at', { withTimezone: true }),
+    /** Manual assets: yearly loss of value on what is left (fraction, 0 < r < 1); null = none. */
+    depreciationRate: numeric('depreciation_rate', { precision: 10, scale: 8 }),
+    /** First day the rate counts from (the day it was set or changed). */
+    depreciationSince: date('depreciation_since'),
     createdAt: createdAt(),
   },
   (t) => [
     // NULLS NOT DISTINCT so two roots of the same name in one book also collide.
     unique('wm_accounts_book_parent_name_key').on(t.bookId, t.parentId, t.name).nullsNotDistinct(),
     check('wm_accounts_credit_limit_chk', sql`${t.creditLimit} >= 0`),
+    check('wm_accounts_depreciation_chk', sql`(${t.depreciationRate} is null) = (${t.depreciationSince} is null) and (${t.depreciationRate} is null or (${t.depreciationRate} > 0 and ${t.depreciationRate} < 1))`),
     index('wm_accounts_parent_idx').on(t.parentId),
   ],
 );

@@ -11,6 +11,7 @@ import { Frame, FrameSkeleton, TopBar } from '@/src/components/Shell';
 import { getSql } from '@/src/db/client';
 import {
   Decimal,
+  assetGain,
   balances,
   isReconcilable,
   listAccounts,
@@ -290,6 +291,7 @@ async function Accounts({ searchParams }: { searchParams: SearchParams }) {
               asOf={asOf}
               balance={selected.currency ? (bal.get(`${selected.id}|${selected.currency}`) ?? new Decimal(0)) : null}
               view={view}
+              gain={isHandValued(selected) ? await assetGain(sql, selected.id, asOf) : null}
               key={selected.id}
             />
           ) : (
@@ -318,6 +320,9 @@ function HiddenToggle({ count, showHidden, href }: { count: number; showHidden: 
   );
 }
 
+/** Hand-valued assets: property and other things, in one fixed currency (SPEC "Mất giá ước tính"). */
+const isHandValued = (a: Account) => a.type === 'asset' && !a.isPlaceholder && a.currency !== null && (a.subtype === 'property' || a.subtype === 'other');
+
 function AccountPanel({
   account,
   bookName,
@@ -326,6 +331,7 @@ function AccountPanel({
   asOf,
   balance,
   view,
+  gain,
 }: {
   account: Account;
   bookName: string;
@@ -335,7 +341,10 @@ function AccountPanel({
   /** Ledger balance in the account's own currency today; null for multi-currency accounts. */
   balance: Decimal | null;
   view: View;
+  /** Hand-valued assets (SPEC "Mất giá ước tính"): what was put in and the estimated gain or loss. */
+  gain: { cost: Decimal; value: Decimal; gain: Decimal } | null;
 }) {
+  const rate = account.depreciationRate === null ? null : new Decimal(account.depreciationRate).times(100);
   const card = account.subtype === 'card';
   const limit = account.creditLimit === null ? null : new Decimal(account.creditLimit);
   const real = isReconcilable(account);
@@ -374,6 +383,27 @@ function AccountPanel({
             <span>Còn được chi</span>
             <Amount value={limit.plus(balance)} commodity={account.currency} out={limit.plus(balance).isNegative()} strong />
           </div>
+        </div>
+      ) : null}
+
+      {gain && account.currency ? (
+        <div className="stack" style={{ gap: 4, marginBottom: 24 }}>
+          <div className="row">
+            <span>Giá gốc</span>
+            <Amount value={gain.cost} commodity={account.currency} />
+          </div>
+          <div className="row">
+            <span>Giá trị ước tính</span>
+            <Amount value={gain.value} commodity={account.currency} />
+          </div>
+          <div className="row row--total">
+            <span>Lãi/lỗ ước tính</span>
+            <Amount value={gain.gain} commodity={account.currency} sign="always" out={gain.gain.isNegative()} strong />
+          </div>
+          <span className="meta">
+            {rate ? `Mất giá ${formatExact(rate, { decimals: rate.decimalPlaces() })}%/năm trên giá trị còn lại, từ ${formatDate(account.depreciationSince ?? asOf)}, ghi mỗi cuối tháng.` : 'Chưa đặt mất giá; đánh giá lại tay ở màn Đầu tư.'}{' '}
+            Chưa bán thì chưa chốt: không tính vào thu nhập hay chi phí.
+          </span>
         </div>
       ) : null}
 
@@ -465,6 +495,13 @@ function AccountPanel({
             <label className="field">
               <span className="meta">Hạn mức, để trống nếu không nhập</span>
               <input name="creditLimit" className="input num" inputMode="decimal" defaultValue={limit ? formatExact(limit, { decimals: limit.decimalPlaces() }) : ''} />
+            </label>
+          ) : null}
+          {gain ? (
+            <label className="field">
+              <span className="meta">Mất giá mỗi năm (%), để trống nếu không tính. Đổi thì tính từ hôm nay.</span>
+              <input name="depreciationRate" className="input num" inputMode="decimal" defaultValue={rate ? formatExact(rate, { decimals: rate.decimalPlaces() }) : ''} />
+              <input type="hidden" name="depreciationRateWas" value={account.depreciationRate ?? ''} />
             </label>
           ) : null}
           {!hasPostings ? (

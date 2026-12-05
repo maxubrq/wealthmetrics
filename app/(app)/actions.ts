@@ -198,6 +198,7 @@ export async function createAccountAction(_: FormState, form: FormData): Promise
       institution: str(form, 'institution') || null,
       ...(optionalAmount(form, 'balance') ? { balance: amount(form, 'balance') } : {}),
       ...(optionalAmount(form, 'creditLimit') ? { creditLimit: amount(form, 'creditLimit') } : {}),
+      ...(str(form, 'depreciationRate') ? { depreciationRate: percent(form, 'depreciationRate') } : {}),
       asOf: str(form, 'asOf') ? date(form, 'asOf') : todayVN(),
     });
     const where = account.path.replace(/:/g, ' · ');
@@ -212,9 +213,24 @@ export async function updateAccountAction(_: FormState, form: FormData): Promise
       institution: str(form, 'institution') || null,
       ...(form.has('currency') ? { currency: str(form, 'currency') || null } : {}),
       ...(form.has('creditLimit') ? { creditLimit: optionalAmount(form, 'creditLimit') ?? null } : {}),
+      ...depreciationPatch(form),
     });
     return `Đã lưu ${a.path.replace(/:/g, ' · ')}`;
   });
+}
+
+/**
+ * The rate field of a hand-valued asset (percent a year). Only a changed rate is sent: a new rate
+ * counts from today (SPEC "Mất giá ước tính"), so re-saving the name must not restart it.
+ */
+function depreciationPatch(form: FormData): { depreciation?: { rate: Decimal; since: string } | null } {
+  if (!form.has('depreciationRate')) return {};
+  const raw = str(form, 'depreciationRate');
+  const was = str(form, 'depreciationRateWas');
+  if (!raw) return was ? { depreciation: null } : {};
+  const rate = percent(form, 'depreciationRate');
+  if (was && rate.eq(was)) return {};
+  return { depreciation: { rate, since: todayVN() } };
 }
 
 /** Remove an account that was never used (SPEC: marked removed, never deleted), then leave its panel. */

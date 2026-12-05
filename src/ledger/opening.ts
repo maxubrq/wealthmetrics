@@ -82,6 +82,8 @@ export interface OpenAccountInput {
   institution?: string | null;
   /** Credit cards only. */
   creditLimit?: Decimal | null;
+  /** Hand-valued assets: yearly loss of value, counted from `asOf` (SPEC "Mất giá ước tính"). */
+  depreciationRate?: Decimal | null;
   /** What the account holds (asset) or owes (liability) today, as a positive number. Empty or 0: no entry. */
   balance?: Decimal;
   asOf: IsoDate;
@@ -104,6 +106,7 @@ export async function openAccount(sql: Sql, input: OpenAccountInput): Promise<{ 
       currency: input.currency,
       institution: input.institution ?? null,
       creditLimit: input.creditLimit ?? null,
+      depreciation: input.depreciationRate ? { rate: input.depreciationRate, since: input.asOf } : null,
     });
     if (!input.balance || input.balance.isZero()) return { account, openingId: null };
     const amount = account.type === 'liability' ? input.balance.negated() : input.balance;

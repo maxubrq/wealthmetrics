@@ -16,6 +16,7 @@ export * from './valuation';
 export * from './investments';
 export { accrualPoints, addDays, addMonths, days, type DayCount, interest, monthEnds, periods, type Period, wholeMonths, yearFraction } from './accrual';
 export * from './deposits';
+export * from './depreciation';
 export * from './bonds';
 export * from './schedules';
 export * from './loans';

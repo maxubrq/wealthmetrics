@@ -2,6 +2,7 @@
 import type { Sql, Tx } from '@/src/db/client';
 import { accrueBonds, afterBondApproved, scheduleBonds } from './bonds';
 import { accrueDeposits, afterDepositApproved, scheduleDeposits } from './deposits';
+import { depreciateAssets } from './depreciation';
 import { afterLoanApproved, scheduleLoans } from './loans';
 import { inTransaction } from './transactions';
 import type { IsoDate } from './types';
@@ -21,7 +22,7 @@ export async function afterScheduleApproved(tx: Tx, key: string, transactionId: 
  */
 export async function runSchedules(sql: Sql, today: IsoDate, horizonDays = 31): Promise<{ accruals: number; proposals: number }> {
   return inTransaction(sql, async (tx) => {
-    const accruals = (await accrueDeposits(tx, today)) + (await accrueBonds(tx, today));
+    const accruals = (await accrueDeposits(tx, today)) + (await accrueBonds(tx, today)) + (await depreciateAssets(tx, today));
     const proposals = (await scheduleDeposits(tx, today, horizonDays)) + (await scheduleBonds(tx, today, horizonDays)) + (await scheduleLoans(tx, today, horizonDays));
     return { accruals, proposals };
   });

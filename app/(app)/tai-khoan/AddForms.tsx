@@ -139,7 +139,12 @@ function KindForm({ kind, ...p }: { kind: AddKind } & Props) {
           !['Tài sản:Tiền', 'Tài sản:Đầu tư'].some((x) => a.path === x || a.path.startsWith(`${x}:`)),
       );
       return (
-        <PlainForm parents={groups} asOf={p.asOf} balanceLabel="Giá trị hiện tại" namePlaceholder="Tên, ví dụ Căn hộ Thủ Đức" />
+        <PlainForm parents={groups} asOf={p.asOf} balanceLabel="Giá trị hiện tại" namePlaceholder="Tên, ví dụ Căn hộ Thủ Đức">
+          <label className="field">
+            <span className="meta">Mất giá mỗi năm (%, tuỳ chọn), tính trên giá trị còn lại, ghi mỗi cuối tháng. Ví dụ xe: 10</span>
+            <input name="depreciationRate" className="input num" inputMode="decimal" placeholder="10" />
+          </label>
+        </PlainForm>
       );
     }
     case 'khac':
