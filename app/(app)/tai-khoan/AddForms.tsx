@@ -303,14 +303,16 @@ function DepositForm({ variant, cashOptions, asOf }: { variant: keyof typeof DEP
       )}
       <label className="field">
         <span className="meta">Tiền từ</span>
-        <select name="from" className="input">
+        <select name="from" className="input" defaultValue="" required>
+          <option value="" disabled>Chọn…</option>
           {cashOptions}
           <option value="opening">Đã gửi từ trước (số dư đầu kỳ)</option>
         </select>
       </label>
       <label className="field">
         <span className="meta">{flexible ? 'Khi rút hoặc đóng, tiền về' : 'Lãi và gốc về'}</span>
-        <select name="payoutAccountId" className="input">
+        <select name="payoutAccountId" className="input" defaultValue="" required>
+          <option value="" disabled>Chọn…</option>
           {cashOptions}
         </select>
       </label>
@@ -350,7 +352,8 @@ function LoanForm({ cashOptions, asOf }: { cashOptions: ReactNode; asOf: string 
       <input name="note" className="input" placeholder="Ghi chú, nơi lưu giấy vay" />
       <label className="field">
         <span className="meta">Tiền đi từ</span>
-        <select name="from" className="input">
+        <select name="from" className="input" defaultValue="" required>
+          <option value="" disabled>Chọn…</option>
           {cashOptions}
           <option value="opening">Đã cho vay từ trước (số dư đầu kỳ)</option>
         </select>
@@ -460,7 +463,8 @@ function BondForm({ investAccounts, cashOptions, asOf }: { investAccounts: Accou
       </label>
       <label className="field">
         <span className="meta">Tiền từ</span>
-        <select name="cashAccountId" className="input">
+        <select name="cashAccountId" className="input" defaultValue="" required>
+          <option value="" disabled>Chọn…</option>
           {cashOptions}
           <option value="opening:VND">Đã mua từ trước, giá vốn VND (số dư đầu kỳ)</option>
           <option value="opening:USD">Đã mua từ trước, giá vốn USD (số dư đầu kỳ)</option>

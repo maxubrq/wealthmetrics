@@ -63,9 +63,16 @@ const str = (f: FormData, k: string) => {
   const v = f.get(k);
   return typeof v === 'string' ? v.trim() : '';
 };
+/** Field names as the user knows them, for "thiếu …" errors. */
+const FIELD_LABEL: Record<string, string> = {
+  from: 'nguồn tiền (Tiền từ)',
+  payoutAccountId: 'tài khoản nhận lãi và gốc',
+  cashAccountId: 'tài khoản tiền',
+  accountId: 'tài khoản',
+};
 const int = (f: FormData, k: string) => {
   const n = Number.parseInt(str(f, k), 10);
-  if (!Number.isSafeInteger(n)) throw new LedgerError('invalid_input', `thiếu ${k}`);
+  if (!Number.isSafeInteger(n)) throw new LedgerError('invalid_input', `thiếu ${FIELD_LABEL[k] ?? k}`);
   return n;
 };
 const date = (f: FormData, k: string) => {
@@ -455,7 +462,7 @@ export async function createDepositAction(_: FormState, form: FormData): Promise
       periodMonths: !manual && str(form, 'periodMonths') ? int(form, 'periodMonths') : null,
       rollover: manual ? 'none' : (['principal', 'principal_interest'] as const).find((x) => x === str(form, 'rollover')) ?? 'none',
       payoutAccountId: int(form, 'payoutAccountId'),
-      funding: from === 'opening' ? 'opening' : { accountId: Number.parseInt(from, 10) },
+      funding: from === 'opening' ? 'opening' : { accountId: int(form, 'from') },
     });
     return `Đã mở sổ (#${r.transactionId})`;
   });
@@ -507,7 +514,7 @@ export async function createLoanAction(_: FormState, form: FormData): Promise<Fo
         : { count: str(form, 'count') ? int(form, 'count') : 1, periodMonths: int(form, 'periodMonths') }),
       collateral: str(form, 'collateral') || null,
       note: str(form, 'note') || null,
-      from: from === 'opening' ? 'opening' : { accountId: Number.parseInt(from, 10) },
+      from: from === 'opening' ? 'opening' : { accountId: int(form, 'from') },
     });
     return `Đã ghi khoản cho vay (#${r.transactionId})`;
   });
