@@ -35,6 +35,9 @@ import {
   closeManualDeposit,
   recordDepositInterest,
   createLoan,
+  createGoal,
+  updateGoal,
+  type GoalMetric,
   collectLoan,
   provisionLoan,
   writeBackProvision,
@@ -464,5 +467,44 @@ export async function loanAction(_: FormState, form: FormData): Promise<FormStat
       default:
         throw new LedgerError('invalid_input', 'thao tác không hợp lệ');
     }
+  });
+}
+
+/** Goal form: a ratio goal takes a percent (stored as a fraction), the others an amount in the goal's currency. */
+function goalFields(form: FormData) {
+  const metric = str(form, 'metric') as GoalMetric;
+  const raw = parseUserAmount(str(form, 'target'));
+  return {
+    name: str(form, 'name'),
+    metric,
+    target: metric === 'savings_rate' ? raw.div(100) : raw,
+    currency: metric === 'savings_rate' ? null : str(form, 'currency') || null,
+    dueOn: date(form, 'dueOn'),
+  };
+}
+
+export async function createGoalAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const g = goalFields(form);
+    if (!g.name) throw new LedgerError('invalid_input', 'thiếu tên mục tiêu');
+    await createGoal(getSql(), g);
+    return 'Đã thêm mục tiêu';
+  });
+}
+
+export async function updateGoalAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    const { metric, ...edit } = goalFields(form);
+    void metric; // the metric of a goal is fixed; only its target, currency and due date change
+    if (!edit.name) throw new LedgerError('invalid_input', 'thiếu tên mục tiêu');
+    await updateGoal(getSql(), int(form, 'id'), edit);
+    return 'Đã lưu';
+  });
+}
+
+export async function archiveGoalAction(_: FormState, form: FormData): Promise<FormState> {
+  return run(async () => {
+    await updateGoal(getSql(), int(form, 'id'), { archived: true });
+    return 'Đã lưu trữ';
   });
 }

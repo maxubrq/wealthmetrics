@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-export type Tab = 'overview' | 'ledger' | 'accounts' | 'investments' | 'budget';
+export type Tab = 'overview' | 'ledger' | 'accounts' | 'investments' | 'budget' | 'goals';
 
 const TABS: { key: Tab; href: string; label: string }[] = [
   { key: 'overview', href: '/', label: 'Tổng quan' },
@@ -9,6 +9,7 @@ const TABS: { key: Tab; href: string; label: string }[] = [
   { key: 'accounts', href: '/tai-khoan', label: 'Tài khoản' },
   { key: 'investments', href: '/dau-tu', label: 'Đầu tư' },
   { key: 'budget', href: '/ngan-sach', label: 'Ngân sách' },
+  { key: 'goals', href: '/muc-tieu', label: 'Mục tiêu' },
 ];
 
 /** Top bar (§4.3): brand cols 1–2, tabs cols 3–9, page controls cols 10–12. */
