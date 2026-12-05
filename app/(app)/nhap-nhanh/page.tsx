@@ -19,6 +19,10 @@ async function Quick() {
   await connection(); // request-time data: today's date and recent usage
   const today = todayVN();
   const o = await quickOptions(getSql(), { today });
+  // The default must be among the buttons shown: it replaces the sixth button when it falls outside the first six.
+  const def = o.categories.find((c) => c.id === o.defaultCategoryId);
+  const shown = o.categories.slice(0, 6);
+  if (def && !shown.some((c) => c.id === def.id)) shown[5] = def;
   const slim = (a: { id: number; name: string; path: string }) => ({ id: a.id, name: a.name, path: a.path });
   return (
     <>
@@ -32,7 +36,7 @@ async function Quick() {
             <span className="meta num">{formatDate(today)}</span>
           </div>
           <QuickEntry
-            categories={o.categories.slice(0, 6).map(slim)}
+            categories={shown.map(slim)}
             payAccounts={o.payAccounts.map(slim)}
             defaultCategoryId={o.defaultCategoryId}
             defaultPayAccountId={o.defaultPayAccountId}

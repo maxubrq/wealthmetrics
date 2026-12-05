@@ -113,7 +113,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <>
-      <Snapshot value={snapshot} />
+      {nw ? <Snapshot value={snapshot} /> : null}
       <TopBar active="overview" right={<><CurrencySwitch display={display} /><NewEntryButton /></>} />
       <Frame
         title="Tổng quan"
@@ -149,7 +149,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
               <FitNumber text={formatExact(nw.netWorth)} unit={unit} out={nw.netWorth.isNegative()} />
             ) : (
               <p className="empty" style={{ margin: 0 }}>
-                Chưa quy đổi được: {missing}. Nhập tỷ giá ở bên phải.
+                Chưa quy đổi được: {missing}. Nhập tỷ giá USD/VND bên dưới.
               </p>
             )}
           </div>
@@ -205,18 +205,15 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
           ))}
 
           <div className="minor">
-            <ActionForm action={setRateAction} submit="Lưu tỷ giá">
-              <label className="field">
-                <span className="meta">USD/VND, nhập tay</span>
-                <input name="price" className="input num" inputMode="decimal" placeholder="25.400" required />
-              </label>
-              <label className="field">
-                <span className="meta">Tại ngày</span>
-                <input name="onDate" type="date" className="input num" defaultValue={asOf} required />
-              </label>
-            </ActionForm>
+            <RateForm asOf={asOf} />
           </div>
         </section>
+
+        {nw ? null : (
+          <section className="span-all block only-phone" style={{ flexDirection: 'column' }} aria-label="Nhập tỷ giá">
+            <RateForm asOf={asOf} />
+          </section>
+        )}
 
         <div className="span-all tiles">
           <RealisedTile month={asOf.slice(5, 7)} />
@@ -225,6 +222,21 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
         </div>
       </Frame>
     </>
+  );
+}
+
+function RateForm({ asOf }: { asOf: string }) {
+  return (
+    <ActionForm action={setRateAction} submit="Lưu tỷ giá">
+      <label className="field">
+        <span className="meta">USD/VND, nhập tay</span>
+        <input name="price" className="input num" inputMode="decimal" placeholder="25.400" required />
+      </label>
+      <label className="field">
+        <span className="meta">Tại ngày</span>
+        <input name="onDate" type="date" className="input num" defaultValue={asOf} required />
+      </label>
+    </ActionForm>
   );
 }
 
@@ -358,7 +370,7 @@ function ForecastTile({ fc, to, asOf, display }: { fc: Forecast | null; to: stri
         </>
       ) : (
         <p className="empty" style={{ margin: 0 }}>
-          Chưa dự báo được: thiếu tỷ giá. Nhập tỷ giá ở bên trên.
+          Chưa dự báo được: thiếu tỷ giá USD/VND.
         </p>
       )}
     </Link>

@@ -885,6 +885,7 @@ select {
 }
 
 .quick__submit {
+  min-height: 48px;
   justify-content: center;
   width: 100%;
 }
