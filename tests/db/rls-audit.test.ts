@@ -58,6 +58,15 @@ describe('roles, grants and row level security (CLAUDE.md rule 7)', () => {
     });
   });
 
+  it('flags a sequence that wm_backup cannot read (pg_dump reads every sequence)', async () => {
+    await inRollback(async (tx) => {
+      await tx.unsafe(`create sequence public.wm_probe_seq`);
+      await tx.unsafe(`alter sequence public.wm_probe_seq owner to wm_owner`);
+      await tx.unsafe(`revoke all on sequence public.wm_probe_seq from public`);
+      expect(await catalogProblems(tx)).toEqual(['wm_probe_seq: no SELECT grant for wm_backup']);
+    });
+  });
+
   it('flags a table with RLS but no policy, a DELETE grant, a policy for PUBLIC and an unpinned function', async () => {
     await inRollback(async (tx) => {
       await tx.unsafe(`create table public.wm_probe (id int)`);

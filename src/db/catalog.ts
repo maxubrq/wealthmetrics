@@ -33,6 +33,15 @@ export async function catalogProblems(sql: Sql): Promise<string[]> {
     if (t.backup_policies === 0) problems.push(`${t.name}: no SELECT policy for wm_backup`);
   }
 
+  // Sequences: pg_dump reads last_value of every sequence in public, so wm_backup needs SELECT on each.
+  const seqs = await sql<{ name: string }[]>`
+    select c.relname as name
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and case when c.relkind = 'S' then not has_sequence_privilege('wm_backup', c.oid, 'SELECT') else false end
+    order by c.relname`;
+  for (const s of seqs) problems.push(`${s.name}: no SELECT grant for wm_backup`);
+
   // Policies open only to wm_app (any command) and wm_backup (SELECT), never to PUBLIC or others.
   const policies = await sql<{ tbl: string; name: string; cmd: string; roles: string[] }[]>`
     select c.relname as tbl, p.polname as name, p.polcmd::text as cmd,
